@@ -170,10 +170,10 @@ export const FEATURES: Feature[] = [
   },
   {
     n: "06",
-    title: "Cofre de chaves seguro",
-    desc: "API keys isoladas por provedor e guardadas no keyring nativo do sistema operacional. Nada de .env perdido na pasta.",
+    title: "Cofre de chaves & OAuth AES-256",
+    desc: "API keys isoladas no keyring nativo do sistema e sessões OAuth do ChatGPT criptografadas em AES-256-GCM. Nada de .env perdido na pasta.",
     Icon: IconVault,
-    tags: ["keyring do SO", "isolamento"],
+    tags: ["keyring do SO", "oauth aes-256"],
   },
   {
     n: "07",
@@ -204,7 +204,7 @@ export const STEPS: Step[] = [
     n: "1",
     jp: "ステップ一",
     title: "Escolha o motor",
-    desc: "Gemini, Groq, OpenRouter ou 100% local com LM Studio e Ollama.",
+    desc: "Gemini, ChatGPT (Plano OAuth), Groq, OpenRouter ou 100% local com LM Studio e Ollama.",
     sfx: "スッ",
   },
   {
@@ -349,22 +349,25 @@ export const ROADMAP = [
 ];
 
 export const TICKER: { t: string; brush?: boolean }[] = [
+  { t: "Modo ULTRA 100+" },
+  { t: "雷", brush: true },
+  { t: "ChatGPT (Plano OAuth)" },
+  { t: "連携", brush: true },
+  { t: "Webtoon Auto-Slice" },
+  { t: "縦読", brush: true },
   { t: "Segunda Passada" },
   { t: "推敲", brush: true },
   { t: "Preset Japonês Raw" },
   { t: "和文", brush: true },
   { t: "Design Paper Light" },
   { t: "和紙", brush: true },
-  { t: "Tradução em lote" },
-  { t: "翻訳", brush: true },
   { t: "Glossário SQLite" },
   { t: "用語集", brush: true },
   { t: "Memória de contexto" },
   { t: "文脈", brush: true },
-  { t: "Atalhos M · S" },
-  { t: "Gemini · Groq · OpenRouter" },
+  { t: "Gemini · ChatGPT · Groq · OpenRouter" },
   { t: "Export .txt / .docx" },
   { t: "出力", brush: true },
-  { t: "Keyring seguro" },
+  { t: "Keyring + AES-256" },
   { t: "Open source · MIT" },
 ];

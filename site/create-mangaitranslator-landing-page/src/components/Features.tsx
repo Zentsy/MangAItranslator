@@ -35,12 +35,12 @@ function BatchMonitor() {
             <span className="absolute inline-flex h-full w-full animate-ping bg-verm opacity-60" />
             <span className="relative inline-flex h-3 w-3 bg-verm" />
           </span>
-          BATCH QUEUE
+          BATCH ULTRA
           <span className="text-paper/40">//</span>
-          <span className="text-verm">TRADUZINDO</span>
+          <span className="text-verm">5× RAJADA</span>
         </p>
         <p className="font-pixel text-xs text-paper/50">
-          monitor em tempo real · ETA 00:{String(eta).padStart(2, "0")}
+          AIMD anti-429 · ETA 00:{String(eta).padStart(2, "0")}
         </p>
       </div>
 
@@ -51,7 +51,7 @@ function BatchMonitor() {
         />
       </div>
       <p className="mt-2 font-pixel text-[11px] text-paper/50">
-        {state.done + (state.pct >= 100 ? 1 : 0)}/{TOTAL} páginas na fila · motor: gemini-3.8-flash
+        {state.done + (state.pct >= 100 ? 1 : 0) + 114}/120 páginas na fila · motor: gemini-4-hydrogen
       </p>
 
       <ul className="mt-4">
@@ -65,7 +65,7 @@ function BatchMonitor() {
                 status === "queue" && "opacity-40",
               )}
             >
-              <span className="text-paper/60">p.{String(i + 1).padStart(2, "0")}</span>
+              <span className="text-paper/60">p.{String(i + 115).padStart(3, "0")}</span>
               {status === "run" ? (
                 <span className="h-2.5 border border-paper/25 bg-ink2">
                   <span
@@ -97,8 +97,7 @@ function BatchMonitor() {
       </ul>
 
       <p className="mt-4 font-pixel text-[11px] text-paper/50">
-        glossário: 42 termos injetados · memória: 2 págs de contexto · formatação editorial
-        preservada
+        glossário: 42 termos · webtoon auto-slice · SQLite WAL · pausar/retomar a qualquer hora
       </p>
     </div>
   );
