@@ -10,6 +10,13 @@ import {
 } from "@/config/openAiCompatibleProviders";
 import { dbService, GlossaryTerm } from "@/services/dbService";
 import { queueSecretSave } from "@/services/secretsService";
+import type { BatchPageStatus } from "@/types/batch";
+import {
+  INITIAL_CHATGPT_SESSION,
+  type ChatGptModelOption,
+  type ChatGptProfileSummary,
+  type ChatGptSessionState,
+} from "@/types/chatgpt";
 
 const SAVE_DEBOUNCE_MS = 450;
 const pendingSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -30,7 +37,7 @@ const clearAllPendingSaves = () => {
 };
 
 export type BlockType = "rect" | "outside" | "thought" | "double" | "none";
-export type TranslationEngine = "gemini" | "ollama" | "openaiCompatible";
+export type TranslationEngine = "gemini" | "chatgpt" | "ollama" | "openaiCompatible";
 export type AppTheme = "dark-organic" | "paper-light";
 
 export type TargetMedium = "manga" | "manhwa" | "manhua" | "comic";
@@ -95,6 +102,7 @@ interface MangaStore {
   currentProjectId: string | null;
   translationEngine: TranslationEngine;
   geminiModel: string;
+  chatGptModel: string;
   ollamaModel: string;
   openAiCompatibleProvider: OpenAiCompatibleProviderId;
   openAiCompatibleModel: string;
@@ -103,9 +111,15 @@ interface MangaStore {
   aiInferBlockTypesEnabled: boolean;
   aiSecondPassEnabled: boolean;
   hasFinishedOnboarding: boolean;
+  hasSeenChatGptWelcome: boolean;
+  batchPaidTierOverride: boolean;
   theme: AppTheme;
   glossary: GlossaryTerm[];
   processingQueue: string[];
+  batchPageStatuses: Record<string, BatchPageStatus>;
+  chatGptSession: ChatGptSessionState;
+  chatGptProfiles: ChatGptProfileSummary[];
+  chatGptModels: ChatGptModelOption[];
   translationProfile: TranslationProfile;
 
   setApiKey: (key: string) => void;
@@ -117,6 +131,7 @@ interface MangaStore {
   setPages: (pages: MangaPage[]) => void;
   setTranslationEngine: (engine: TranslationEngine) => void;
   setGeminiModel: (model: string) => void;
+  setChatGptModel: (model: string) => void;
   setOllamaModel: (model: string) => void;
   setOpenAiCompatibleProvider: (provider: OpenAiCompatibleProviderId) => void;
   setOpenAiCompatibleApiKey: (key: string) => void;
@@ -126,6 +141,14 @@ interface MangaStore {
   setAiInferBlockTypesEnabled: (enabled: boolean) => void;
   setAiSecondPassEnabled: (enabled: boolean) => void;
   setHasFinishedOnboarding: (value: boolean) => void;
+  setHasSeenChatGptWelcome: (value: boolean) => void;
+  setBatchPaidTierOverride: (value: boolean) => void;
+  setChatGptSession: (session: ChatGptSessionState) => void;
+  setChatGptProfiles: (profiles: ChatGptProfileSummary[]) => void;
+  setChatGptModels: (models: ChatGptModelOption[]) => void;
+  setBatchPageStatuses: (statuses: Record<string, BatchPageStatus>) => void;
+  setBatchPageStatus: (pageId: string, status: BatchPageStatus) => void;
+  clearBatchPageStatuses: () => void;
   setTheme: (theme: AppTheme) => void;
   setGlossary: (terms: GlossaryTerm[]) => void;
   setTranslationProfile: (updates: Partial<TranslationProfile>) => void;
@@ -139,6 +162,11 @@ interface MangaStore {
   prevPage: () => void;
 
   updatePage: (id: string, updates: Partial<MangaPage>) => void;
+  applyPageFromBatch: (
+    id: string,
+    blocks: TranslationBlock[],
+    status: "pending" | "completed"
+  ) => void;
   updateBlock: (pageId: string, blockId: string, updates: Partial<TranslationBlock>) => void;
   reorderBlocks: (pageId: string, fromIndex: number, toIndex: number) => void;
   addBlock: (pageId: string) => void;
@@ -164,6 +192,7 @@ export const useMangaStore = create<MangaStore>()(
       currentProjectId: null,
       translationEngine: "gemini",
       geminiModel: DEFAULT_GEMINI_MODEL,
+      chatGptModel: "",
       ollamaModel: DEFAULT_OLLAMA_MODEL,
       openAiCompatibleProvider: DEFAULT_OPENAI_COMPATIBLE_PROVIDER,
       openAiCompatibleModel: DEFAULT_OPENAI_COMPATIBLE_MODEL,
@@ -172,9 +201,15 @@ export const useMangaStore = create<MangaStore>()(
       aiInferBlockTypesEnabled: false,
       aiSecondPassEnabled: false,
       hasFinishedOnboarding: false,
+      hasSeenChatGptWelcome: false,
+      batchPaidTierOverride: false,
       theme: "dark-organic",
       glossary: [],
       processingQueue: [],
+      batchPageStatuses: {},
+      chatGptSession: INITIAL_CHATGPT_SESSION,
+      chatGptProfiles: [],
+      chatGptModels: [],
       translationProfile: DEFAULT_TRANSLATION_PROFILE,
 
       setApiKey: (apiKey) => {
@@ -197,6 +232,7 @@ export const useMangaStore = create<MangaStore>()(
       setProjectId: (currentProjectId) => set({ currentProjectId }),
       setTranslationEngine: (translationEngine) => set({ translationEngine }),
       setGeminiModel: (geminiModel) => set({ geminiModel }),
+      setChatGptModel: (chatGptModel) => set({ chatGptModel }),
       setOllamaModel: (ollamaModel) => set({ ollamaModel }),
       setOpenAiCompatibleProvider: (openAiCompatibleProvider) =>
         set({ openAiCompatibleProvider }),
@@ -215,6 +251,20 @@ export const useMangaStore = create<MangaStore>()(
         set({ aiInferBlockTypesEnabled }),
       setAiSecondPassEnabled: (aiSecondPassEnabled) => set({ aiSecondPassEnabled }),
       setHasFinishedOnboarding: (hasFinishedOnboarding) => set({ hasFinishedOnboarding }),
+      setHasSeenChatGptWelcome: (hasSeenChatGptWelcome) => set({ hasSeenChatGptWelcome }),
+      setBatchPaidTierOverride: (batchPaidTierOverride) => set({ batchPaidTierOverride }),
+      setChatGptSession: (chatGptSession) => set({ chatGptSession }),
+      setChatGptProfiles: (chatGptProfiles) => set({ chatGptProfiles }),
+      setChatGptModels: (chatGptModels) => set({ chatGptModels }),
+      setBatchPageStatuses: (batchPageStatuses) => set({ batchPageStatuses }),
+      setBatchPageStatus: (pageId, status) =>
+        set((state) => ({
+          batchPageStatuses: {
+            ...state.batchPageStatuses,
+            [pageId]: status,
+          },
+        })),
+      clearBatchPageStatuses: () => set({ batchPageStatuses: {} }),
       setTheme: (theme) => set({ theme }),
       setGlossary: (glossary) => set({ glossary }),
       setTranslationProfile: (updates) =>
@@ -227,7 +277,11 @@ export const useMangaStore = create<MangaStore>()(
       resetTranslationProfile: () =>
         set({ translationProfile: DEFAULT_TRANSLATION_PROFILE }),
       addToProcessingQueue: (pageId) =>
-        set((state) => ({ processingQueue: [...state.processingQueue, pageId] })),
+        set((state) =>
+          state.processingQueue.includes(pageId)
+            ? state
+            : { processingQueue: [...state.processingQueue, pageId] }
+        ),
       removeFromProcessingQueue: (pageId) =>
         set((state) => ({
           processingQueue: state.processingQueue.filter((id) => id !== pageId),
@@ -249,7 +303,7 @@ export const useMangaStore = create<MangaStore>()(
       resetOnboarding: () => set({ hasFinishedOnboarding: false }),
       setPages: (pages) => {
         clearAllPendingSaves();
-        set({ pages, currentPageIndex: 0 });
+        set({ pages, currentPageIndex: 0, batchPageStatuses: {} });
       },
 
       updatePage: (id, updates) => {
@@ -257,6 +311,15 @@ export const useMangaStore = create<MangaStore>()(
           pages: state.pages.map((page) => (page.id === id ? { ...page, ...updates } : page)),
         }));
         get().queuePageSave(id);
+      },
+
+      applyPageFromBatch: (id, blocks, status) => {
+        clearPendingSave(id);
+        set((state) => ({
+          pages: state.pages.map((page) =>
+            page.id === id ? { ...page, blocks, status } : page
+          ),
+        }));
       },
 
       updateBlock: (pageId, blockId, updates) => {
@@ -390,6 +453,7 @@ export const useMangaStore = create<MangaStore>()(
           useConvention: true,
           translationEngine: "gemini",
           geminiModel: DEFAULT_GEMINI_MODEL,
+          chatGptModel: "",
           ollamaModel: DEFAULT_OLLAMA_MODEL,
           openAiCompatibleProvider: DEFAULT_OPENAI_COMPATIBLE_PROVIDER,
           openAiCompatibleModel: DEFAULT_OPENAI_COMPATIBLE_MODEL,
@@ -398,8 +462,15 @@ export const useMangaStore = create<MangaStore>()(
           aiInferBlockTypesEnabled: false,
           aiSecondPassEnabled: false,
           hasFinishedOnboarding: false,
+          hasSeenChatGptWelcome: false,
+          batchPaidTierOverride: false,
           theme: "dark-organic",
           glossary: [],
+          processingQueue: [],
+          batchPageStatuses: {},
+          chatGptSession: INITIAL_CHATGPT_SESSION,
+          chatGptProfiles: [],
+          chatGptModels: [],
           translationProfile: DEFAULT_TRANSLATION_PROFILE,
         });
       },
@@ -411,6 +482,7 @@ export const useMangaStore = create<MangaStore>()(
         currentProjectId: state.currentProjectId,
         translationEngine: state.translationEngine,
         geminiModel: state.geminiModel,
+        chatGptModel: state.chatGptModel,
         ollamaModel: state.ollamaModel,
         openAiCompatibleProvider: state.openAiCompatibleProvider,
         openAiCompatibleModel: state.openAiCompatibleModel,
@@ -419,6 +491,8 @@ export const useMangaStore = create<MangaStore>()(
         aiInferBlockTypesEnabled: state.aiInferBlockTypesEnabled,
         aiSecondPassEnabled: state.aiSecondPassEnabled,
         hasFinishedOnboarding: state.hasFinishedOnboarding,
+        hasSeenChatGptWelcome: state.hasSeenChatGptWelcome,
+        batchPaidTierOverride: state.batchPaidTierOverride,
         theme: state.theme,
         translationProfile: state.translationProfile,
       }),

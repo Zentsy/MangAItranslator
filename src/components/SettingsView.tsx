@@ -20,6 +20,7 @@ import {
 } from "@/config/openAiCompatibleProviders";
 import {
   GeminiLogo,
+  ChatGptLogo,
   OllamaLogo,
   OpenRouterLogo,
   GroqLogo,
@@ -36,12 +37,22 @@ import {
   clearOpenRouterFreeModelsCache,
   getOpenRouterFreeVisionModels,
 } from "@/services/openAiCompatibleService";
+import {
+  CHATGPT_USAGE_URL,
+  cancelChatGptSignIn,
+  disconnectChatGpt,
+  getChatGptSession,
+  listChatGptModels,
+  listChatGptProfiles,
+  selectChatGptProfile,
+  signInWithChatGpt,
+} from "@/services/chatgptOAuthService";
 import type { AvailableUpdateInfo, UpdateCheckResult } from "@/hooks/useAppUpdater";
 import {
+  AlertTriangle,
   Brain,
+  Check,
   ChevronRight,
-  Cloud,
-  Cpu,
   Database,
   Download,
   ExternalLink,
@@ -49,21 +60,27 @@ import {
   Heart,
   History,
   Info,
+  LogOut,
   Palette,
   RefreshCw,
   RotateCcw,
-  Settings,
   ShieldCheck,
-
   Tags,
   Trash2,
-
-  Zap,
-  type LucideIcon,
+  UserPlus,
+  X,
 } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import StatusModal, { StatusType } from "@/components/StatusModal";
 import TranslationProfilePanel from "@/components/TranslationProfilePanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface SettingsViewProps {
   onBack: () => void;
@@ -95,8 +112,20 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string; kicker: s
 
 const CHANGELOG_ITEMS = [
   {
-    version: "v0.4.2",
+    version: "v0.4.5",
     badge: "Atual",
+    title: "Entrar com ChatGPT (OAuth), Modo ULTRA 100+ Páginas & Blindagem SQLite WAL",
+    items: [
+      "Sign in with ChatGPT (OAuth 2.0 + PKCE): conecte sua assinatura ChatGPT Plus, Pro, Go ou Business direto no app sem precisar de API Key paga separada, com cofre criptografado AES-256-GCM e seletor dinâmico de modelos.",
+      "Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons): selecione Não Traduzidas, Todas, Intervalo personalizado ou Próximas N com modos Seguro/Rápido/ULTRA, controle adaptativo AIMD para 429, Pausar/Retomar/Cancelar e Reprocessar Falhas.",
+      "Pipeline de imagem lazy com fatiamento automático de Webtoons longos (>3200px) para evitar estouro de canvas e manter baixo consumo de memória em capítulos extensos.",
+      "Pool SQLite em modo WAL com busy_timeout + transações BEGIN IMMEDIATE e eliminação de queries N+1 ao abrir projetos extensos.",
+      "Atualização preventiva de segurança zerando alertas recentes de dependências npm (cross-spawn, minimatch, i18next) e Cargo (cookie).",
+    ],
+  },
+  {
+    version: "v0.4.2",
+    badge: "Anterior",
     title: "Hotfixes de Segurança, Zoom no Editor & Anti-Inglês no Gemini",
     items: [
       "Ajuste de zoom e encaixe da página no Editor: páginas verticais e spreads duplos agora cabem por completo na prancheta em 100% (e no botão Reset), mantendo alinhamento exato das caixas de balões e rolagem adequada em tiras longas.",
@@ -354,6 +383,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     setTranslationEngine,
     geminiModel,
     setGeminiModel,
+    chatGptModel,
+    setChatGptModel,
+    chatGptSession,
+    setChatGptSession,
+    chatGptProfiles,
+    setChatGptProfiles,
+    chatGptModels,
+    setChatGptModels,
+    hasSeenChatGptWelcome,
+    setHasSeenChatGptWelcome,
     ollamaModel,
     setOllamaModel,
     openAiCompatibleProvider,
@@ -376,6 +415,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("ai");
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [isRefreshingOpenRouterModels, setIsRefreshingOpenRouterModels] = useState(false);
+  const [isChatGptSigningIn, setIsChatGptSigningIn] = useState(false);
+  const [isRefreshingChatGptModels, setIsRefreshingChatGptModels] = useState(false);
+  const [isDisconnectingChatGpt, setIsDisconnectingChatGpt] = useState(false);
+  const [showChatGptWelcomeModal, setShowChatGptWelcomeModal] = useState(false);
   const [statusModal, setStatusModal] = useState<{ isOpen: boolean; title: string; description: string; type: StatusType }>({
     isOpen: false,
     title: "",
@@ -389,9 +432,155 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
   const activeEngineLabel = useMemo(() => {
     if (translationEngine === "gemini") return "Google Gemini";
+    if (translationEngine === "chatgpt") return "ChatGPT (Plano OAuth)";
     if (translationEngine === "ollama") return "Ollama Local";
     return selectedOpenAiProvider.label;
   }, [selectedOpenAiProvider.label, translationEngine]);
+
+  const syncChatGptCatalog = async (silent = false) => {
+    setIsRefreshingChatGptModels(true);
+    try {
+      const models = await listChatGptModels();
+      setChatGptModels(models);
+      if (models.length > 0 && (!chatGptModel || !models.some((m) => m.slug === chatGptModel))) {
+        setChatGptModel(models[0].slug);
+      }
+      if (!silent) {
+        setStatusModal({
+          isOpen: true,
+          title: "Modelos do ChatGPT atualizados",
+          description: `Carregamos ${models.length} modelo(s) disponíveis para a sua assinatura ChatGPT.`,
+          type: "success",
+        });
+      }
+    } catch (error) {
+      if (!silent) {
+        const message =
+          error instanceof Error ? error.message : "Não foi possível buscar os modelos do ChatGPT.";
+        setStatusModal({
+          isOpen: true,
+          title: "Falha ao listar modelos",
+          description: message,
+          type: "error",
+        });
+      }
+    } finally {
+      setIsRefreshingChatGptModels(false);
+    }
+  };
+
+  const handleChatGptSignIn = async (options?: {
+    newProfile?: boolean;
+    profileId?: string;
+    reconsent?: boolean;
+  }) => {
+    setIsChatGptSigningIn(true);
+    setChatGptSession({
+      ...chatGptSession,
+      status: "connecting",
+      lastError: null,
+    });
+    try {
+      const session = await signInWithChatGpt(options);
+      const profiles = await listChatGptProfiles();
+      setChatGptSession(session);
+      setChatGptProfiles(profiles);
+      setTranslationEngine("chatgpt");
+
+      if (session.status === "connected" && session.sharing) {
+        if (!hasSeenChatGptWelcome) {
+          setShowChatGptWelcomeModal(true);
+          setHasSeenChatGptWelcome(true);
+        }
+        await syncChatGptCatalog(true);
+      } else if (session.status === "connected" && !session.sharing) {
+        setStatusModal({
+          isOpen: true,
+          title: "Conta conectada sem uso do plano",
+          description:
+            "Você entrou com sua conta ChatGPT, mas não concedeu permissão de uso do plano. Clique em 'Ativar uso do plano' para liberar traduções.",
+          type: "warning",
+        });
+      }
+    } catch (error) {
+      const refreshed = await getChatGptSession().catch(() => chatGptSession);
+      setChatGptSession({
+        ...refreshed,
+        status: refreshed.status === "connecting" ? "disconnected" : refreshed.status,
+      });
+      const message =
+        error instanceof Error ? error.message : "Não foi possível concluir o login com ChatGPT.";
+      if (!message.toLowerCase().includes("cancel")) {
+        setStatusModal({
+          isOpen: true,
+          title: "Falha ao conectar ChatGPT",
+          description: message,
+          type: "error",
+        });
+      }
+    } finally {
+      setIsChatGptSigningIn(false);
+    }
+  };
+
+  const handleCancelChatGptSignIn = async () => {
+    await cancelChatGptSignIn();
+    setIsChatGptSigningIn(false);
+    const refreshed = await getChatGptSession().catch(() => chatGptSession);
+    setChatGptSession(refreshed);
+  };
+
+  const handleSelectChatGptProfile = async (profileId: string) => {
+    try {
+      const session = await selectChatGptProfile(profileId);
+      const profiles = await listChatGptProfiles();
+      setChatGptSession(session);
+      setChatGptProfiles(profiles);
+      setChatGptModels([]);
+      if (session.status === "connected" && session.sharing) {
+        await syncChatGptCatalog(true);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Não foi possível alternar a conta ChatGPT.";
+      setStatusModal({
+        isOpen: true,
+        title: "Erro ao trocar conta",
+        description: message,
+        type: "error",
+      });
+    }
+  };
+
+  const handleDisconnectChatGpt = async (profileId?: string) => {
+    setIsDisconnectingChatGpt(true);
+    try {
+      const result = await disconnectChatGpt(profileId);
+      const profiles = await listChatGptProfiles();
+      setChatGptSession(result.session);
+      setChatGptProfiles(profiles);
+      setChatGptModels([]);
+      setStatusModal({
+        isOpen: true,
+        title: "Sessão ChatGPT encerrada",
+        description: result.revokedRemotely
+          ? "Tokens revogados na OpenAI e removidos localmente. Sua conta permanece salva para reconexão rápida."
+          : "Tokens removidos localmente, mas não foi possível confirmar a revogação remota. Caso deseje, desconecte o MangAI Translator em chatgpt.com/settings.",
+        type: result.revokedRemotely ? "success" : "warning",
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Falha ao desconectar conta ChatGPT.";
+      setStatusModal({
+        isOpen: true,
+        title: "Erro ao desconectar",
+        description: message,
+        type: "error",
+      });
+    } finally {
+      setIsDisconnectingChatGpt(false);
+    }
+  };
 
   const handleOpenAiProviderSelect = (providerId: OpenAiCompatibleProviderId) => {
     setOpenAiCompatibleProvider(providerId);
@@ -632,6 +821,352 @@ const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
     </div>
   );
+  const renderChatGptSettings = () => {
+    const isConnected = chatGptSession.status === "connected";
+    const isReauth = chatGptSession.status === "reauth_required";
+    const accountName =
+      chatGptSession.identity?.name ||
+      chatGptSession.identity?.email ||
+      "Conta ChatGPT conectada";
+    const accountEmail = chatGptSession.identity?.email || null;
+
+    return (
+      <div className="space-y-4">
+        {/* Status / Login Card */}
+        <div className={cx(cardClass, "relative overflow-hidden")}>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-app-text-primary bg-app-surface text-app-text-primary shadow-ink-sm">
+                <ChatGptLogo className="h-5 w-5 text-emerald-500" />
+              </div>
+              <div className="min-w-0">
+                <div className={labelClass}>Sign in with ChatGPT // OAuth 2.0 + PKCE</div>
+                <h5 className="font-display text-lg uppercase tracking-wide text-app-text-primary truncate">
+                  {isConnected ? accountName : "Usar sua assinatura ChatGPT"}
+                </h5>
+                {isConnected && accountEmail && accountEmail !== accountName && (
+                  <p className="font-mono text-[11px] text-app-text-secondary/80 truncate">
+                    {accountEmail}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {isConnected && chatGptSession.sharing ? (
+              <span className="border-2 border-emerald-600/60 bg-emerald-500/15 px-2.5 py-1 font-pixel text-[9px] font-black uppercase tracking-wider text-emerald-500 shadow-ink-sm">
+                [連] Usando plano ChatGPT
+              </span>
+            ) : isReauth ? (
+              <span className="border-2 border-amber-600/60 bg-amber-500/15 px-2.5 py-1 font-pixel text-[9px] font-black uppercase tracking-wider text-amber-500 shadow-ink-sm">
+                [再] Reconexão necessária
+              </span>
+            ) : (
+              <span className="border border-app-border bg-app-surface px-2.5 py-1 font-pixel text-[9px] font-bold uppercase tracking-wider text-app-text-secondary/70">
+                Desconectado
+              </span>
+            )}
+          </div>
+
+          {!isConnected && !isReauth && (
+            <div className="mb-4 space-y-2.5">
+              <p className="font-mono text-xs leading-relaxed text-app-text-secondary/80">
+                Conecte sua conta{" "}
+                <span className="font-bold text-app-text-primary">
+                  ChatGPT Plus, Pro, Go ou Business
+                </span>{" "}
+                para traduzir páginas usando a cota do seu próprio plano — sem precisar criar API Key
+                paga à parte. O app não lê seu histórico privado do ChatGPT e guarda os tokens
+                criptografados em cofre AES-256 local.
+              </p>
+              <div className="border-2 border-dashed border-amber-500/50 bg-amber-500/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-app-text-primary">
+                <span className="font-pixel text-[9px] font-bold uppercase tracking-widest text-amber-500">
+                  [BETA · REQUER PLANO PAGO]:
+                </span>{" "}
+                A OpenAI libera o uso do plano em apps externos apenas para assinaturas ativas (Plus, Pro, Go ou Business). Contas gratuitas do ChatGPT verão o botão <em>Continuar</em> bloqueado na tela da OpenAI.
+              </div>
+            </div>
+          )}
+
+          {/* Banner de reconsentimento (logado só com identidade, sem permissão do plano) */}
+          {isConnected && !chatGptSession.sharing && (
+            <div className="mb-4 border-2 border-dashed border-amber-500/60 bg-amber-500/10 p-3.5 shadow-ink-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-500" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-xs uppercase tracking-wider text-amber-500">
+                    Uso do plano não autorizado
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-app-text-secondary">
+                    Sua conta foi identificada, mas a permissão de consumo do plano ChatGPT não foi
+                    concedida. Autorize o uso do plano para traduzir páginas com este motor.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isChatGptSigningIn}
+                    onClick={() => {
+                      void handleChatGptSignIn({
+                        profileId: chatGptSession.activeProfileId ?? undefined,
+                        reconsent: true,
+                      });
+                    }}
+                    className="btn mt-3 border-2 border-app-text-primary bg-amber-400 px-3.5 py-2 font-display text-xs font-normal uppercase tracking-wider text-stone-950 shadow-ink-sm hover:bg-amber-300"
+                  >
+                    Ativar uso do plano ChatGPT
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Banner de reconexão obrigatória */}
+          {isReauth && (
+            <div className="mb-4 border-2 border-dashed border-rose-500/60 bg-rose-500/10 p-3.5 shadow-ink-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-rose-500" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-xs uppercase tracking-wider text-rose-500">
+                    Sessão expirada ou revogada
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-app-text-secondary">
+                    Reconecte sua conta para renovar o acesso ao seu plano ChatGPT com segurança.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Botões principais de OAuth */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isChatGptSigningIn ? (
+              <>
+                <div className="flex flex-1 items-center gap-2 border-2 border-app-accent bg-app-accent/10 px-3.5 py-2.5 font-mono text-xs text-app-text-primary">
+                  <RefreshCw size={14} className="animate-spin text-app-accent shrink-0" />
+                  <span>Aguardando autorização no navegador (127.0.0.1)...</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCancelChatGptSignIn();
+                  }}
+                  className="btn border-2 border-app-border bg-app-surface px-3.5 py-2.5 font-display text-xs uppercase tracking-wider text-app-text-secondary hover:border-rose-500 hover:text-rose-500 shadow-ink-sm flex items-center gap-1.5"
+                >
+                  <X size={14} /> Cancelar
+                </button>
+              </>
+            ) : !isConnected ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleChatGptSignIn(
+                    isReauth && chatGptSession.activeProfileId
+                      ? { profileId: chatGptSession.activeProfileId }
+                      : undefined
+                  );
+                }}
+                className="btn primary border-2 border-emerald-500 bg-app-text-primary px-5 py-3 font-display text-base font-normal uppercase tracking-wider text-app-bg shadow-ink transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-ink-hover flex items-center justify-center gap-2.5 w-full sm:w-auto"
+              >
+                <ChatGptLogo className="h-4 w-4 text-emerald-500" />
+                <span>{isReauth ? "Reconectar ao ChatGPT" : "Continuar com ChatGPT"}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void openExternalUrl(CHATGPT_USAGE_URL);
+                  }}
+                  className="btn border-2 border-app-text-primary bg-app-surface px-3.5 py-2 font-display text-xs uppercase tracking-wider text-app-text-primary hover:border-emerald-500 hover:text-emerald-500 shadow-ink-sm flex items-center gap-1.5"
+                >
+                  <span>Gerenciar uso</span>
+                  <ExternalLink size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleChatGptSignIn({ newProfile: true });
+                  }}
+                  className="btn border-2 border-app-border bg-app-surface px-3 py-2 font-display text-xs uppercase tracking-wider text-app-text-secondary hover:border-app-accent hover:text-app-text-primary shadow-ink-sm flex items-center gap-1.5"
+                >
+                  <UserPlus size={13} />
+                  <span>Adicionar conta</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDisconnectingChatGpt}
+                  onClick={() => {
+                    void handleDisconnectChatGpt(chatGptSession.activeProfileId ?? undefined);
+                  }}
+                  className="btn border-2 border-rose-600/50 bg-rose-500/10 px-3 py-2 font-display text-xs uppercase tracking-wider text-rose-500 hover:bg-rose-600 hover:text-white shadow-ink-sm flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <LogOut size={13} />
+                  <span>Desconectar</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Seletor de contas / workspaces salvos */}
+        {chatGptProfiles.length > 0 && (
+          <div className="border-2 border-app-border bg-app-surface p-4 shadow-ink-sm">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className={labelClass}>Contas & Workspaces salvos ({chatGptProfiles.length})</div>
+              {!isConnected && (
+                <button
+                  type="button"
+                  disabled={isChatGptSigningIn}
+                  onClick={() => {
+                    void handleChatGptSignIn({ newProfile: true });
+                  }}
+                  className="font-pixel text-[9px] font-bold uppercase tracking-wider text-app-accent hover:underline"
+                >
+                  + Nova conta
+                </button>
+              )}
+            </div>
+            <div className="space-y-2">
+              {chatGptProfiles.map((prof) => {
+                const displayLabel = prof.identity.name || prof.identity.email || prof.label;
+                return (
+                  <div
+                    key={prof.id}
+                    className={cx(
+                      "flex flex-wrap items-center justify-between gap-2 border-2 px-3 py-2.5 transition-all",
+                      prof.isActive
+                        ? "border-app-text-primary bg-app-card shadow-ink-sm"
+                        : "border-app-border bg-app-surface/70"
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-xs uppercase tracking-wide text-app-text-primary truncate">
+                          {displayLabel}
+                        </span>
+                        {prof.isActive && (
+                          <span className="border border-emerald-500/50 bg-emerald-500/15 px-1.5 py-0.5 font-pixel text-[8px] font-black uppercase text-emerald-500">
+                            ATIVA
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[10px] text-app-text-secondary/70 truncate">
+                        {prof.identity.email ? `${prof.identity.email} · ` : ""}
+                        status: {prof.status}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {!prof.isActive && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleSelectChatGptProfile(prof.id);
+                          }}
+                          className="btn border border-app-border bg-app-card px-2.5 py-1 font-pixel text-[9px] font-bold uppercase tracking-wider text-app-text-primary hover:border-app-accent"
+                        >
+                          Usar
+                        </button>
+                      )}
+                      {prof.status !== "connected" && (
+                        <button
+                          type="button"
+                          disabled={isChatGptSigningIn}
+                          onClick={() => {
+                            void handleChatGptSignIn({ profileId: prof.id });
+                          }}
+                          className="btn border border-emerald-600/60 bg-emerald-500/15 px-2.5 py-1 font-pixel text-[9px] font-bold uppercase tracking-wider text-emerald-500 hover:bg-emerald-600 hover:text-white"
+                        >
+                          Entrar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Catálogo Dinâmico de Modelos (/v1/models) */}
+        <div className="border-2 border-app-border bg-app-surface p-4 shadow-ink-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className={labelClass}>Modelos liberados no seu plano (/v1/models)</div>
+              <p className="mt-0.5 font-mono text-[11px] text-app-text-secondary/80">
+                A lista reflete exatamente os modelos disponíveis para a conta ChatGPT conectada.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!isConnected || !chatGptSession.sharing || isRefreshingChatGptModels}
+              onClick={() => {
+                void syncChatGptCatalog(false);
+              }}
+              className="btn border-2 border-app-border bg-app-card px-3 py-1.5 font-display text-[10px] uppercase tracking-wider text-app-text-primary hover:border-app-accent shadow-ink-sm flex items-center gap-1.5 disabled:opacity-40"
+            >
+              <RefreshCw size={12} className={cx(isRefreshingChatGptModels && "animate-spin")} />
+              <span>Atualizar catálogo</span>
+            </button>
+          </div>
+
+          {chatGptModels.length > 0 ? (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {chatGptModels.map((model) => {
+                const isSelected = (chatGptModel || chatGptModels[0]?.slug) === model.slug;
+                return (
+                  <button
+                    key={model.slug}
+                    type="button"
+                    onClick={() => {
+                      setChatGptModel(model.slug);
+                      setTranslationEngine("chatgpt");
+                    }}
+                    className={cx(
+                      "border-2 p-3.5 text-left transition-all relative group",
+                      isSelected
+                        ? "border-app-text-primary bg-app-card shadow-ink -translate-x-0.5 -translate-y-0.5"
+                        : "border-app-border bg-app-surface hover:border-app-accent hover:bg-app-card hover:shadow-ink-sm"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-sm uppercase tracking-wide text-app-text-primary truncate">
+                        {model.displayName}
+                      </span>
+                      {isSelected && <Check size={14} className="shrink-0 text-emerald-500" />}
+                    </div>
+                    <p className="mt-2 break-all font-pixel text-[10px] uppercase tracking-wider text-app-accent">
+                      {model.slug}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="border-2 border-dashed border-app-border bg-app-card/60 p-3.5 font-mono text-xs text-app-text-secondary/80">
+              {isConnected && chatGptSession.sharing
+                ? "Clique em 'Atualizar catálogo' para carregar os modelos da sua assinatura ChatGPT."
+                : "Conecte sua conta ChatGPT acima para carregar automaticamente os modelos disponíveis."}
+            </div>
+          )}
+
+          {/* Override manual de slug */}
+          <div className="pt-2 border-t border-dashed border-app-border">
+            <span className={labelClass}>Slug manual (opcional)</span>
+            <input
+              type="text"
+              value={chatGptModel}
+              onChange={(event) => {
+                setChatGptModel(event.target.value);
+                setTranslationEngine("chatgpt");
+              }}
+              placeholder="ex: gpt-6.2-sol"
+              className={cx(inputClass, "mt-1.5")}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderAiSection = () => (
     <section className="space-y-6">
       <SectionTitle icon={InkWellIcon} label="Motores de tradução" title="Escolha como a IA trabalha" description="Selecione entre nuvem, APIs flexíveis e modelos locais. O modo recomendado continua simples, mas quem quiser ajustar tem espaço para isso." />
@@ -649,6 +1184,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               badge="Confiável"
               description="Melhor escolha para qualidade consistente e pouco atrito no dia a dia."
               onClick={() => setTranslationEngine("gemini")}
+            />
+            <EngineCard
+              active={translationEngine === "chatgpt"}
+              icon={<ChatGptLogo className="h-5 w-5 text-emerald-500" />}
+              title="ChatGPT (Plano)"
+              badge="OAuth · Beta"
+              description="Conecte sua assinatura ChatGPT Plus/Pro/Go/Business direto via login oficial, sem API Key."
+              onClick={() => setTranslationEngine("chatgpt")}
             />
             {OPENAI_COMPATIBLE_PROVIDERS.map((provider) => {
               const isSelected = translationEngine === "openaiCompatible" && selectedOpenAiProvider.id === provider.id;
@@ -688,6 +1231,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             <button type="button" onClick={() => setActiveSection("editor")} className="flex items-center gap-1 font-pixel text-[9px] font-black uppercase tracking-wider text-app-text-secondary hover:text-app-text-primary">Ajustes do draft <ChevronRight size={12} /></button>
           </div>
           {translationEngine === "gemini" && renderGeminiSettings()}
+          {translationEngine === "chatgpt" && renderChatGptSettings()}
           {translationEngine === "ollama" && renderOllamaSettings()}
           {translationEngine === "openaiCompatible" && renderOpenAiCompatibleSettings()}
         </div>
@@ -840,6 +1384,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="mb-4 flex items-center gap-2 text-app-text-primary"><ShieldCheck size={18} className="text-emerald-500" /><h4 className="font-display text-lg uppercase tracking-wider">O que fica salvo?</h4></div>
           <div className="border-2 border-app-border bg-app-card px-4 py-2 shadow-ink-sm">
             <InfoRow label="Gemini key" value={apiKey ? "Cofre do SO (Keyring)" : "Não configurada"} />
+            <InfoRow
+              label="Sessão ChatGPT (OAuth)"
+              value={
+                chatGptSession.status === "connected"
+                  ? "Cofre AES-256 + Keyring"
+                  : chatGptProfiles.length > 0
+                    ? "Conta salva (Desconectada)"
+                    : "Não conectada"
+              }
+            />
             <InfoRow label="OpenRouter key" value={openRouterApiKey ? "Cofre do SO (Keyring)" : "Não configurada"} />
             <InfoRow label="Groq key" value={groqApiKey ? "Cofre do SO (Keyring)" : "Não configurada"} />
             <InfoRow label="Projetos & Capítulos" value="SQLite Local" />
@@ -1109,6 +1663,55 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
       <ConfirmModal isOpen={confirmWipe} onClose={() => setConfirmWipe(false)} onConfirm={() => { void handleWipeAll(); }} title="Apagar dados do app?" description="Esta ação não pode ser desfeita. Suas traduções salvas localmente, imagens em cache e chaves de API serão removidas deste computador." confirmText="Sim, apagar dados" variant="destructive" />
       <StatusModal isOpen={statusModal.isOpen} onClose={() => setStatusModal({ ...statusModal, isOpen: false })} title={statusModal.title} description={statusModal.description} type={statusModal.type} />
+
+      {/* Modal único de boas-vindas exigido pelas diretrizes Sign in with ChatGPT */}
+      <Dialog open={showChatGptWelcomeModal} onOpenChange={setShowChatGptWelcomeModal}>
+        <DialogContent className="max-w-lg border-2 border-app-text-primary bg-app-card p-6 shadow-ink-lg">
+          <DialogHeader>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="inline-grid h-11 w-11 place-items-center border-2 border-app-text-primary bg-emerald-600 text-white shadow-ink-sm -rotate-2">
+                <ChatGptLogo className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <div className={labelClass}>Sign in with ChatGPT // Conta Conectada</div>
+                <DialogTitle className="font-display text-2xl uppercase tracking-wider text-app-text-primary">
+                  Você está usando seu plano ChatGPT
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="font-mono text-xs leading-relaxed text-app-text-secondary space-y-2.5">
+              <p>
+                As traduções feitas com o motor <strong className="text-app-text-primary">ChatGPT (Plano)</strong> consomem
+                diretamente a cota da sua assinatura ChatGPT, sem cobrar uma chave de API separada.
+              </p>
+              <p>
+                O MangAI Translator não acessa suas conversas privadas do ChatGPT. Você pode ajustar
+                o limite semanal por aplicativo ou desconectar a qualquer momento nas configurações da
+                sua conta ChatGPT.
+              </p>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                void openExternalUrl(CHATGPT_USAGE_URL);
+              }}
+              className="btn border-2 border-app-border bg-app-surface px-4 py-2 font-display text-xs uppercase tracking-wider text-app-text-primary hover:border-emerald-500 hover:text-emerald-500 shadow-ink-sm flex items-center gap-1.5"
+            >
+              <span>Gerenciar uso</span>
+              <ExternalLink size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowChatGptWelcomeModal(false)}
+              className="btn primary border-2 border-emerald-500 bg-app-text-primary px-5 py-2 font-display text-sm font-normal uppercase tracking-wider text-app-bg shadow-ink hover:border-emerald-400"
+            >
+              Entendi
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

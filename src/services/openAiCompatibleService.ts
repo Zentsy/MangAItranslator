@@ -12,6 +12,7 @@ import {
   buildEditorialRepairUserPrompt,
   hasUntranslatedEnglishBlocks,
 } from "./promptBuilderService";
+import { parseRetryAfterMs, TranslationServiceError } from "./translationErrors";
 import type { TargetLanguage, TranslationProfile } from "@/store/useMangaStore";
 
 const OPENAI_COMPATIBLE_REQUEST_TIMEOUT_MS: Record<OpenAiCompatibleProviderId, number> = {
@@ -72,15 +73,27 @@ type OpenAiCompatibleErrorCode =
   | "OPENAI_COMPATIBLE_TIMEOUT"
   | "OPENAI_COMPATIBLE_UNKNOWN";
 
+export interface OpenAiCompatibleRuntimeOptions {
+  signal?: AbortSignal;
+  maxFallbackAttempts?: number;
+}
+
 export class OpenAiCompatibleRequestError extends Error {
   code: OpenAiCompatibleErrorCode;
   status?: number;
+  retryAfterMs?: number;
 
-  constructor(code: OpenAiCompatibleErrorCode, message: string, status?: number) {
+  constructor(
+    code: OpenAiCompatibleErrorCode,
+    message: string,
+    status?: number,
+    retryAfterMs?: number
+  ) {
     super(message);
     this.name = "OpenAiCompatibleRequestError";
     this.code = code;
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -96,7 +109,7 @@ const cleanJson = (text: string) => {
 
   // 2. Se houver uma tag <think> não fechada no início, descartar até o início do JSON
   if (cleaned.includes("<think>")) {
-    const jsonStart = cleaned.search(/[{\[]/);
+    const jsonStart = cleaned.search(/[{[]/);
     if (jsonStart !== -1) {
       cleaned = cleaned.slice(jsonStart).trim();
     } else {
@@ -340,6 +353,10 @@ const extractResponseText = (payload: unknown): string => {
 };
 
 const isTransientOrFallbackableError = (error: unknown) => {
+  if (error instanceof TranslationServiceError && error.code === "ABORTED") {
+    return false;
+  }
+
   const maybeError = error as OpenAiCompatibleRequestError;
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
@@ -375,6 +392,10 @@ const normalizeError = async (
   }
 
   const lowerDetails = `${response.statusText} ${details}`.toLowerCase();
+  const retryAfterMs =
+    response.status === 429 || response.status === 503
+      ? parseRetryAfterMs(response.headers)
+      : undefined;
 
   if (response.status === 401 || lowerDetails.includes("invalid api key")) {
     return new OpenAiCompatibleRequestError(
@@ -396,7 +417,8 @@ const normalizeError = async (
     return new OpenAiCompatibleRequestError(
       "OPENAI_COMPATIBLE_RATE_LIMIT",
       `${providerLabel} retornou limite de uso ou muitas requisicoes. Tente novamente em alguns minutos.`,
-      response.status
+      response.status,
+      retryAfterMs
     );
   }
 
@@ -411,7 +433,8 @@ const normalizeError = async (
   return new OpenAiCompatibleRequestError(
     "OPENAI_COMPATIBLE_UNKNOWN",
     `${providerLabel} retornou erro ${response.status}: ${details || response.statusText}`,
-    response.status
+    response.status,
+    retryAfterMs
   );
 };
 
@@ -884,9 +907,23 @@ export const translateWithOpenAiCompatible = async (
   glossary: GlossaryTerm[],
   previousContext: string | null,
   onStatusChange?: (update: OpenAiCompatibleStatusUpdate) => void,
-  profile?: TranslationProfile
+  profile?: TranslationProfile,
+  runtimeOptions?: OpenAiCompatibleRuntimeOptions
 ) => {
   const provider = getOpenAiCompatibleProvider(providerId);
+  const externalSignal = runtimeOptions?.signal;
+  const maxFallbackAttempts = Math.max(
+    0,
+    runtimeOptions?.maxFallbackAttempts ?? OPENROUTER_MAX_FALLBACK_ATTEMPTS
+  );
+
+  const throwIfAborted = () => {
+    if (externalSignal?.aborted) {
+      throw new TranslationServiceError("ABORTED", `Traducao no ${provider.label} cancelada.`);
+    }
+  };
+
+  throwIfAborted();
 
   if (provider.requiresApiKey && !apiKey.trim()) {
     throw new OpenAiCompatibleRequestError(
@@ -914,9 +951,17 @@ export const translateWithOpenAiCompatible = async (
     requestEndpoint = openAiCompatibleEndpoint,
     timeoutOverrideMs?: number
   ) => {
+    throwIfAborted();
     const controller = new AbortController();
     let didTimeout = false;
+    let abortedByCaller = false;
     const effectiveTimeoutMs = timeoutOverrideMs ?? requestTimeoutMs;
+    const onExternalAbort = () => {
+      abortedByCaller = true;
+      controller.abort();
+    };
+    externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+
     const timeoutId = setTimeout(() => {
       didTimeout = true;
       controller.abort();
@@ -936,6 +981,12 @@ export const translateWithOpenAiCompatible = async (
 
       return response.json() as Promise<unknown>;
     } catch (error) {
+      if (abortedByCaller || externalSignal?.aborted) {
+        throw new TranslationServiceError("ABORTED", `Traducao no ${provider.label} cancelada.`, {
+          cause: error,
+        });
+      }
+
       const errorMessage =
         error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
 
@@ -956,6 +1007,7 @@ export const translateWithOpenAiCompatible = async (
       throw error;
     } finally {
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
     }
   };
 
@@ -964,7 +1016,14 @@ export const translateWithOpenAiCompatible = async (
       return model.trim();
     }
 
+    throwIfAborted();
     const controller = new AbortController();
+    let abortedByCaller = false;
+    const onExternalAbort = () => {
+      abortedByCaller = true;
+      controller.abort();
+    };
+    externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
     const timeoutId = setTimeout(() => controller.abort(), 10_000);
 
     try {
@@ -992,10 +1051,16 @@ export const translateWithOpenAiCompatible = async (
       console.info(`${requestLabel} usando modelo LM Studio detectado automaticamente: ${detectedModel}`);
       return detectedModel;
     } catch (error) {
+      if (abortedByCaller || externalSignal?.aborted) {
+        throw new TranslationServiceError("ABORTED", `Traducao no ${provider.label} cancelada.`, {
+          cause: error,
+        });
+      }
       console.warn(`${requestLabel} falha ao detectar modelo do LM Studio; usando fallback.`, error);
       return model.trim();
     } finally {
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
     }
   };
 
@@ -1181,9 +1246,10 @@ export const translateWithOpenAiCompatible = async (
       let consecutiveRateLimits = 0;
       const directCandidates = freeModels
         .filter((m) => m.id !== "openrouter/free")
-        .slice(0, OPENROUTER_MAX_FALLBACK_ATTEMPTS);
+        .slice(0, maxFallbackAttempts);
 
       for (const [index, freeModel] of directCandidates.entries()) {
+        throwIfAborted();
         if (parsedBlocks) {
           break;
         }
@@ -1250,17 +1316,19 @@ export const translateWithOpenAiCompatible = async (
       }
 
       if (!parsedBlocks) {
+        const lastError = lastFallbackError as OpenAiCompatibleRequestError | null;
         const isRateLimit =
           consecutiveRateLimits > 0 ||
-          (lastFallbackError as OpenAiCompatibleRequestError | null)?.code === "OPENAI_COMPATIBLE_RATE_LIMIT" ||
-          (lastFallbackError as OpenAiCompatibleRequestError | null)?.status === 429;
+          lastError?.code === "OPENAI_COMPATIBLE_RATE_LIMIT" ||
+          lastError?.status === 429;
 
         throw new OpenAiCompatibleRequestError(
           isRateLimit ? "OPENAI_COMPATIBLE_RATE_LIMIT" : "OPENAI_COMPATIBLE_BAD_REQUEST",
           isRateLimit
             ? "A cota gratuita dos modelos do OpenRouter está temporariamente esgotada no momento. Aguarde alguns minutos ou utilize o Gemini (ou selecione um modelo pago/manual nas Configurações)."
             : "Nenhum modelo gratuito do OpenRouter conseguiu traduzir a página no momento. Tente novamente em instantes ou utilize o Gemini.",
-          (lastFallbackError as OpenAiCompatibleRequestError | null)?.status
+          lastError?.status,
+          lastError?.retryAfterMs
         );
       }
     } else if (provider.id === "lmstudio") {
@@ -1310,6 +1378,7 @@ export const translateWithOpenAiCompatible = async (
     }
 
     if (parsedBlocks && hasUntranslatedEnglishBlocks(parsedBlocks, profile?.targetLanguage)) {
+      throwIfAborted();
       onStatusChange?.({
         stage: "repairing",
         message: `${provider.label} transcreveu os balões. Refinando a tradução...`,
@@ -1334,6 +1403,9 @@ export const translateWithOpenAiCompatible = async (
               )
             );
           } catch (error) {
+            if (error instanceof TranslationServiceError && error.code === "ABORTED") {
+              throw error;
+            }
             const maybeError = error as OpenAiCompatibleRequestError;
             if (maybeError.code !== "OPENAI_COMPATIBLE_BAD_REQUEST" && maybeError.status !== 404) {
               throw error;
@@ -1371,6 +1443,9 @@ export const translateWithOpenAiCompatible = async (
           return repairedBlocks;
         }
       } catch (repairErr) {
+        if (repairErr instanceof TranslationServiceError && repairErr.code === "ABORTED") {
+          throw repairErr;
+        }
         console.warn(`${requestLabel} falha no reparo pós-transcrição; mantendo blocos originais extraídos.`, repairErr);
       }
     }

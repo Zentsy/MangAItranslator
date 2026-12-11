@@ -5,6 +5,10 @@ import {
   translateWithOpenAiCompatible,
 } from "./openAiCompatibleService";
 import {
+  type ChatGptStatusUpdate,
+  translateWithChatGpt,
+} from "./chatgptOAuthService";
+import {
   OPENROUTER_AUTO_FREE_MODEL_ID,
   type OpenAiCompatibleProviderId,
   type OpenRouterModelMode,
@@ -16,6 +20,14 @@ import { executeSecondPassRefinement } from "./secondPassService";
 export interface TranslationResult {
   text: string;
   type?: BlockType;
+}
+
+export interface TranslationRuntimeOptions {
+  signal?: AbortSignal;
+  chatGptModel?: string;
+  maxGeminiRetries?: number;
+  maxOpenRouterFallbacks?: number;
+  onRateLimitHint?: (retryAfterMs?: number) => void;
 }
 
 export const translatePage = async (
@@ -36,14 +48,20 @@ export const translatePage = async (
   previousContext: string | null,
   onResult: (results: TranslationResult[]) => void,
   onProgress?: (chunk: string) => void,
-  onStatusChange?: (update: OllamaStatusUpdate | OpenAiCompatibleStatusUpdate) => void,
+  onStatusChange?: (
+    update: OllamaStatusUpdate | OpenAiCompatibleStatusUpdate | ChatGptStatusUpdate
+  ) => void,
   profile?: TranslationProfile,
-  aiSecondPassEnabled = false
+  aiSecondPassEnabled = false,
+  runtimeOptions?: TranslationRuntimeOptions
 ) => {
+  const signal = runtimeOptions?.signal;
+  const resolvedChatGptModel = runtimeOptions?.chatGptModel?.trim() || "gpt-6.2-sol";
+
   const deliverResults = async (rawResults: TranslationResult[]) => {
     let finalResults = rawResults;
 
-    if (aiSecondPassEnabled && finalResults.length > 0) {
+    if (aiSecondPassEnabled && finalResults.length > 0 && !signal?.aborted) {
       try {
         finalResults = await executeSecondPassRefinement({
           blocks: finalResults,
@@ -53,6 +71,7 @@ export const translatePage = async (
           groqApiKey,
           customApiKey,
           geminiModel,
+          chatGptModel: resolvedChatGptModel,
           ollamaModel,
           openAiCompatibleProvider,
           openAiCompatibleModel,
@@ -60,6 +79,8 @@ export const translatePage = async (
           profile,
           glossary,
           previousContext,
+          signal,
+          onRateLimitDetected: runtimeOptions?.onRateLimitHint,
           onStatusChange: (status) => {
             onStatusChange?.({
               stage: "processing",
@@ -92,9 +113,37 @@ export const translatePage = async (
         geminiBlocks = results;
       },
       0,
-      profile
+      profile,
+      {
+        signal,
+        maxRetries: runtimeOptions?.maxGeminiRetries,
+      }
     );
     await deliverResults(geminiBlocks);
+    return;
+  }
+
+  if (engine === "chatgpt") {
+    const results = await translateWithChatGpt(
+      resolvedChatGptModel,
+      base64Image,
+      aiThinkingEnabled,
+      aiInferBlockTypesEnabled,
+      glossary,
+      previousContext,
+      onStatusChange
+        ? (update) => {
+            onStatusChange(update);
+          }
+        : undefined,
+      profile,
+      { signal }
+    );
+    const mapped = results.map((result) => ({
+      text: result.text,
+      type: aiInferBlockTypesEnabled ? ((result.type as BlockType | undefined) ?? "none") : "none",
+    }));
+    await deliverResults(mapped);
     return;
   }
 
@@ -107,8 +156,13 @@ export const translatePage = async (
       glossary,
       previousContext,
       onProgress,
-      onStatusChange,
-      profile
+      onStatusChange
+        ? (update) => {
+            onStatusChange(update);
+          }
+        : undefined,
+      profile,
+      { signal }
     );
     const mapped = results.map((result) => ({
       text: result.text,
@@ -119,9 +173,11 @@ export const translatePage = async (
   }
 
   const currentProviderApiKey =
-    openAiCompatibleProvider === "openrouter" ? openRouterApiKey :
-    openAiCompatibleProvider === "groq" ? groqApiKey :
-    customApiKey;
+    openAiCompatibleProvider === "openrouter"
+      ? openRouterApiKey
+      : openAiCompatibleProvider === "groq"
+        ? groqApiKey
+        : customApiKey;
 
   const results = await translateWithOpenAiCompatible(
     openAiCompatibleProvider,
@@ -134,8 +190,16 @@ export const translatePage = async (
     aiInferBlockTypesEnabled,
     glossary,
     previousContext,
-    onStatusChange,
-    profile
+    onStatusChange
+      ? (update) => {
+          onStatusChange(update);
+        }
+      : undefined,
+    profile,
+    {
+      signal,
+      maxFallbackAttempts: runtimeOptions?.maxOpenRouterFallbacks,
+    }
   );
 
   const mapped = results.map((result) => ({

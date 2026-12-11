@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTranslation } from "react-i18next";
 import MangaBackground from "@/components/MangaBackground";
 import FileUpload from "@/components/FileUpload";
+import ConfirmModal from "@/components/ConfirmModal";
 import StatusModal, { StatusType } from "@/components/StatusModal";
 import BrandMark from "@/components/BrandMark";
 import UpdateModal from "@/components/UpdateModal";
@@ -15,8 +17,14 @@ import { useAppUpdater, type UpdateCheckResult } from "@/hooks/useAppUpdater";
 import { useMangaStore } from "@/store/useMangaStore";
 import { dbService, DBProject, resolveAssetUrl } from "@/services/dbService";
 import { loadSecret, stripLegacyKeysFromLocalStorage } from "@/services/secretsService";
+import {
+  CHATGPT_USAGE_URL,
+  getChatGptSession,
+  listChatGptModels,
+  listChatGptProfiles,
+} from "@/services/chatgptOAuthService";
 import NanquimLoading from "@/components/NanquimLoading";
-import { GeminiLogo, OllamaLogo, OpenRouterLogo, GroqLogo, LMStudioLogo, getProviderLogo } from "@/components/icons/EngineLogos";
+import { ChatGptLogo, GeminiLogo, OllamaLogo, getProviderLogo } from "@/components/icons/EngineLogos";
 import {
   LayoutGrid,
   FileImage,
@@ -27,6 +35,7 @@ import {
   ChevronDown,
   Check,
   Clock3,
+  ExternalLink,
   History,
   Play,
   RefreshCw,
@@ -126,6 +135,8 @@ function App() {
   const [currentView, setCurrentView] = useState<AppView>('dashboard');
   const [recentProjects, setRecentProjects] = useState<DBProject[]>([]);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isEditorBatchActive, setIsEditorBatchActive] = useState(false);
+  const [pendingNavView, setPendingNavView] = useState<AppView | null>(null);
   const [statusModal, setStatusModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -155,6 +166,10 @@ function App() {
     setTranslationEngine,
     geminiModel,
     setGeminiModel,
+    chatGptModel,
+    setChatGptModel,
+    chatGptSession,
+    chatGptModels,
     ollamaModel,
     setOllamaModel,
     openAiCompatibleProvider,
@@ -226,6 +241,31 @@ function App() {
 
       // Limpa do localStorage (legado)
       stripLegacyKeysFromLocalStorage();
+
+      // Bootstrap sessão OAuth ChatGPT (nunca expõe tokens brutos ao WebView)
+      try {
+        const [session, profiles] = await Promise.all([
+          getChatGptSession(),
+          listChatGptProfiles(),
+        ]);
+        useMangaStore.setState({
+          chatGptSession: session,
+          chatGptProfiles: profiles,
+        });
+
+        if (session.status === "connected" && session.sharing) {
+          const models = await listChatGptModels().catch(() => []);
+          const currentSelected = useMangaStore.getState().chatGptModel;
+          useMangaStore.setState({
+            chatGptModels: models,
+            ...(models.length > 0 && (!currentSelected || !models.some((m) => m.slug === currentSelected))
+              ? { chatGptModel: models[0].slug }
+              : {}),
+          });
+        }
+      } catch (err) {
+        console.warn("Nao foi possivel carregar sessao ChatGPT OAuth:", err);
+      }
     };
 
     void bootstrapSecrets();
@@ -313,7 +353,12 @@ function App() {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (item.disabled) {
+                    if (item.disabled || item.id === currentView) {
+                      return;
+                    }
+
+                    if (currentView === "editor" && isEditorBatchActive) {
+                      setPendingNavView(item.id);
                       return;
                     }
 
@@ -404,6 +449,18 @@ function App() {
                         </button>
 
                         <button 
+                          onClick={() => setTranslationEngine("chatgpt")}
+                          className={`flex h-8.5 items-center gap-1.5 px-3 rounded-lg border text-[10px] font-display uppercase tracking-wider transition-all ${
+                            translationEngine === "chatgpt" 
+                              ? "border-hanko bg-hanko text-white shadow-[1px_1px_0px_#000]" 
+                              : "border-transparent text-washi/70 hover:border-nanquim-border hover:bg-nanquim-deep/60 hover:text-washi"
+                          }`}
+                        >
+                          <ChatGptLogo className="w-3.5 h-3.5 text-current" />
+                          <span>ChatGPT</span>
+                        </button>
+
+                        <button 
                           onClick={() => setTranslationEngine("ollama")}
                           className={`flex h-8.5 items-center gap-1.5 px-3 rounded-lg border text-[10px] font-display uppercase tracking-wider transition-all ${
                             translationEngine === "ollama" 
@@ -450,6 +507,17 @@ function App() {
                               </>
                             )}
 
+                            {translationEngine === "chatgpt" && (
+                              <>
+                                <ChatGptLogo className="h-3.5 w-3.5 flex-shrink-0 text-emerald-400" />
+                                <span className="max-w-[150px] truncate font-pixel text-[11px] text-hanko font-bold">
+                                  {chatGptModels.find((m) => m.slug === chatGptModel)?.displayName ||
+                                    chatGptModel ||
+                                    (chatGptSession.status === "connected" ? "Selecionar modelo" : "Desconectado")}
+                                </span>
+                              </>
+                            )}
+
                             {translationEngine === "openaiCompatible" && (
                               <>
                                 {getProviderLogo(selectedOpenAiProvider.id, "h-3.5 w-3.5 flex-shrink-0 text-hanko")}
@@ -477,7 +545,7 @@ function App() {
                           <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl border-2 border-nanquim bg-nanquim-surface p-2 shadow-ink z-50 animate-in fade-in zoom-in-95 duration-150">
                             <div className="mb-2 px-2 py-1 border-b border-nanquim-border/60">
                               <span className="font-pixel text-[9px] uppercase tracking-widest text-washi/40">
-                                SELECIONAR MODELO // {translationEngine === "gemini" ? "Gemini" : translationEngine === "ollama" ? "Ollama" : selectedOpenAiProvider.label}
+                                SELECIONAR MODELO // {translationEngine === "gemini" ? "Gemini" : translationEngine === "chatgpt" ? "ChatGPT (Plano)" : translationEngine === "ollama" ? "Ollama" : selectedOpenAiProvider.label}
                               </span>
                             </div>
 
@@ -514,6 +582,58 @@ function App() {
                                     </button>
                                   );
                                 })}
+
+                              {translationEngine === "chatgpt" && (
+                                chatGptModels.length > 0 ? (
+                                  chatGptModels.map((model) => {
+                                    const isSelected = (chatGptModel || chatGptModels[0]?.slug) === model.slug;
+                                    return (
+                                      <button
+                                        key={model.slug}
+                                        type="button"
+                                        onClick={() => {
+                                          setChatGptModel(model.slug);
+                                          setIsModelDropdownOpen(false);
+                                        }}
+                                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all ${
+                                          isSelected
+                                            ? "border border-hanko/40 bg-hanko/10 text-washi"
+                                            : "hover:bg-nanquim-dark/60 text-washi/80 hover:text-washi"
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <ChatGptLogo className="h-3.5 w-3.5 flex-shrink-0 text-emerald-400" />
+                                          <div className="min-w-0">
+                                            <div className="font-display text-xs uppercase tracking-wide truncate">
+                                              {model.displayName}
+                                            </div>
+                                            <div className="font-pixel text-[9px] text-washi/40 truncate">
+                                              {model.slug}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        {isSelected && <Check size={14} className="text-hanko flex-shrink-0" />}
+                                      </button>
+                                    );
+                                  })
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsModelDropdownOpen(false);
+                                      setCurrentView("settings");
+                                    }}
+                                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5 text-left text-emerald-400 hover:bg-emerald-500/20"
+                                  >
+                                    <span className="font-pixel text-[10px] uppercase tracking-wider">
+                                      {chatGptSession.status === "connected"
+                                        ? "Atualizar modelos em Ajustes"
+                                        : "Conectar conta ChatGPT em Ajustes"}
+                                    </span>
+                                    <ChevronRight size={14} />
+                                  </button>
+                                )
+                              )}
 
                               {translationEngine === "ollama" &&
                                 OLLAMA_MODEL_OPTIONS.map((model) => {
@@ -635,6 +755,33 @@ function App() {
                         </div>
                       )}
 
+                      {/* Status / Ação do Plano ChatGPT */}
+                      {translationEngine === "chatgpt" && (
+                        chatGptSession.status === "connected" && chatGptSession.sharing ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void openUrl(CHATGPT_USAGE_URL).catch(console.error);
+                            }}
+                            className="flex h-11 items-center gap-2 rounded-xl border-2 border-emerald-400/80 bg-nanquim-deep px-3.5 font-pixel text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 shadow-ink transition-all hover:border-emerald-300 hover:bg-nanquim-surface"
+                            title={chatGptSession.identity?.email || "Gerenciar uso da assinatura ChatGPT"}
+                          >
+                            <ChatGptLogo className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                            <span>Usando plano ChatGPT</span>
+                            <ExternalLink size={11} className="shrink-0" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCurrentView("settings")}
+                            className="flex h-11 items-center gap-2 rounded-xl border-2 border-emerald-400 bg-nanquim-deep px-4 font-display text-[13px] font-normal uppercase tracking-wider text-washi shadow-ink transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-nanquim-surface hover:shadow-hanko active:translate-y-0"
+                          >
+                            <ChatGptLogo className="h-4 w-4 text-emerald-400 shrink-0" />
+                            <span>Continuar com ChatGPT</span>
+                          </button>
+                        )
+                      )}
+
                       {/* Ollama Status Pill */}
                       <div className={`flex h-11 items-center gap-2 rounded-xl border-2 px-3 shadow-ink transition-all ${ollamaStatus ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-rose-500/40 bg-rose-500/10 text-rose-400'}`}>
                         <span className={`h-2 w-2 rounded-full ${ollamaStatus ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
@@ -661,6 +808,17 @@ function App() {
                           </span>
                           <span className="text-washi/50">
                             Alta fidelidade editorial e melhor leitura visual de balões
+                          </span>
+                        </>
+                      ) : translationEngine === "chatgpt" ? (
+                        <>
+                          <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-emerald-400 font-bold">
+                            PLANO CHATGPT
+                          </span>
+                          <span className="text-washi/50">
+                            {chatGptSession.status === "connected"
+                              ? `Conectado como ${chatGptSession.identity?.email || chatGptSession.identity?.name || "sua conta"} — usa a cota da assinatura`
+                              : "Entre com sua conta ChatGPT Plus/Pro/Go/Business sem precisar de API Key"}
                           </span>
                         </>
                       ) : translationEngine === "ollama" ? (
@@ -998,12 +1156,39 @@ function App() {
             {currentView === 'editor' && (
               <div className="h-full p-4">
                 <ErrorBoundary>
-                  <EditorView onBack={() => setCurrentView('library')} />
+                  <EditorView
+                    onBack={() => {
+                      setIsEditorBatchActive(false);
+                      setCurrentView('library');
+                    }}
+                    onOpenSettings={() => {
+                      setIsEditorBatchActive(false);
+                      setCurrentView('settings');
+                    }}
+                    onBatchActiveChange={setIsEditorBatchActive}
+                  />
                 </ErrorBoundary>
               </div>
             )}
           </Suspense>
         </div>
+
+        <ConfirmModal
+          isOpen={pendingNavView !== null}
+          onClose={() => setPendingNavView(null)}
+          onConfirm={() => {
+            const target = pendingNavView;
+            setPendingNavView(null);
+            setIsEditorBatchActive(false);
+            if (target) {
+              setCurrentView(target);
+            }
+          }}
+          title="Sair do editor com lote ativo?"
+          description="As páginas já concluídas já foram salvas no banco SQLite local, mas sair do editor cancela as páginas restantes na fila."
+          confirmText="Cancelar lote e navegar"
+          variant="destructive"
+        />
 
         <StatusModal
           isOpen={statusModal.isOpen}

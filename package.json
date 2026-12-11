@@ -1,7 +1,7 @@
 {
   "name": "mangai-translator",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.4.5",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -27,7 +27,7 @@
     "clsx": "^2.1.1",
     "docx": "^9.6.1",
     "framer-motion": "^12.26.2",
-    "i18next": "^25.7.4",
+    "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.2.0",
     "lucide-react": "^0.562.0",
     "react": "^19.1.0",

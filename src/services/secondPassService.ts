@@ -8,6 +8,8 @@ import {
 import type { TranslationEngine, TranslationProfile } from "@/store/useMangaStore";
 import type { GlossaryTerm } from "./dbService";
 import { buildEditorialSecondPassPrompt, getTargetLanguageLabel } from "./promptBuilderService";
+import { refineSecondPassWithChatGpt } from "./chatgptOAuthService";
+import { parseRetryAfterMs } from "./translationErrors";
 import type { TranslationResult } from "./translationService";
 
 export interface SecondPassOptions {
@@ -18,6 +20,7 @@ export interface SecondPassOptions {
   groqApiKey: string;
   customApiKey: string;
   geminiModel: string;
+  chatGptModel?: string;
   ollamaModel: string;
   openAiCompatibleProvider: OpenAiCompatibleProviderId;
   openAiCompatibleModel: string;
@@ -25,6 +28,8 @@ export interface SecondPassOptions {
   profile?: TranslationProfile;
   glossary?: GlossaryTerm[];
   previousContext?: string | null;
+  signal?: AbortSignal;
+  onRateLimitDetected?: (retryAfterMs?: number) => void;
   onStatusChange?: (status: { stage: string; message: string }) => void;
 }
 
@@ -47,12 +52,14 @@ const parseRefinedBlocks = (rawText: string): Array<{ text: string; type?: strin
   if (!cleaned) return [];
 
   try {
-    const parsed = JSON.parse(cleaned);
-    if (Array.isArray(parsed.translations)) {
-      return parsed.translations.filter((item: any) => item && typeof item.text === "string");
+    const parsed = JSON.parse(cleaned) as { translations?: unknown } | unknown[];
+    const isValidItem = (item: unknown): item is { text: string; type?: string } =>
+      Boolean(item && typeof item === "object" && typeof (item as { text?: unknown }).text === "string");
+    if (!Array.isArray(parsed) && Array.isArray(parsed.translations)) {
+      return parsed.translations.filter(isValidItem);
     }
     if (Array.isArray(parsed)) {
-      return parsed.filter((item: any) => item && typeof item.text === "string");
+      return parsed.filter(isValidItem);
     }
   } catch {
     // Tenta regex de emergência caso o json venha com pequenos problemas
@@ -96,6 +103,7 @@ export const executeSecondPassRefinement = async (
     groqApiKey,
     customApiKey,
     geminiModel,
+    chatGptModel,
     ollamaModel,
     openAiCompatibleProvider,
     openAiCompatibleModel,
@@ -103,8 +111,14 @@ export const executeSecondPassRefinement = async (
     profile,
     glossary = [],
     previousContext = null,
+    signal,
+    onRateLimitDetected,
     onStatusChange,
   } = options;
+
+  if (signal?.aborted) {
+    return blocks;
+  }
 
   if (!blocks || blocks.length === 0) {
     return blocks;
@@ -148,16 +162,28 @@ export const executeSecondPassRefinement = async (
         },
       });
 
-      const response = await model.generateContent({
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      });
+      const response = await model.generateContent(
+        {
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        },
+        signal ? { signal } : undefined
+      );
 
       rawResponse = response.response.text();
+    }
+    // 1.5 CHATGPT OAUTH (Plan Usage)
+    else if (engine === "chatgpt") {
+      if (!chatGptModel?.trim()) return blocks;
+      rawResponse = await refineSecondPassWithChatGpt(chatGptModel, systemPrompt, userPrompt, {
+        signal,
+      });
     }
     // 2. OLLAMA
     else if (engine === "ollama") {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), SECOND_PASS_TIMEOUT_MS);
+      const onExternalAbort = () => controller.abort();
+      signal?.addEventListener("abort", onExternalAbort, { once: true });
 
       try {
         const response = await tauriFetch("http://localhost:11434/api/chat", {
@@ -186,6 +212,7 @@ export const executeSecondPassRefinement = async (
         rawResponse = data.message?.content || "";
       } finally {
         clearTimeout(timeoutId);
+        signal?.removeEventListener("abort", onExternalAbort);
       }
     }
     // 3. OPENAI-COMPATIBLE (OpenRouter, Groq, LM Studio, etc.)
@@ -227,6 +254,8 @@ export const executeSecondPassRefinement = async (
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), SECOND_PASS_TIMEOUT_MS);
+      const onExternalAbort = () => controller.abort();
+      signal?.addEventListener("abort", onExternalAbort, { once: true });
 
       try {
         const response = await tauriFetch(endpoint, {
@@ -247,6 +276,10 @@ export const executeSecondPassRefinement = async (
           }),
         });
 
+        if (response.status === 429) {
+          onRateLimitDetected?.(parseRetryAfterMs(response.headers));
+        }
+
         if (!response.ok) {
           throw new Error(`${provider.label} HTTP ${response.status}`);
         }
@@ -257,6 +290,7 @@ export const executeSecondPassRefinement = async (
         rawResponse = data.choices?.[0]?.message?.content || "";
       } finally {
         clearTimeout(timeoutId);
+        signal?.removeEventListener("abort", onExternalAbort);
       }
     }
 

@@ -1,20 +1,36 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { TransformWrapper, TransformComponent, useControls, useTransformComponent } from "react-zoom-pan-pinch";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { useMangaStore, BlockType } from "@/store/useMangaStore";
 import { translatePage } from "@/services/translationService";
 import { dbService } from "@/services/dbService";
 import TranslationProfileModal from "@/components/TranslationProfileModal";
 import { exportProject } from "@/utils/exportUtils";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getOpenAiCompatibleProvider } from "@/config/openAiCompatibleProviders";
+import { getGeminiModelOption } from "@/config/geminiModels";
+import { getOllamaModelOption } from "@/config/ollamaModels";
+import { CHATGPT_USAGE_URL } from "@/services/chatgptOAuthService";
+import { preparePageImageForAi } from "@/services/imagePipelineService";
+import { getProviderRateProfile } from "@/services/batchQueueService";
+import { useBatchTranslation } from "@/hooks/useBatchTranslation";
 import NanquimLoading from "@/components/NanquimLoading";
 import ConfirmModal from "@/components/ConfirmModal";
 import StatusModal, { StatusType } from "@/components/StatusModal";
 import ExportModal from "@/components/ExportModal";
 import GlossaryModal from "@/components/GlossaryModal";
-import { readFile } from "@tauri-apps/plugin-fs";
+import BatchPreflightModal from "@/components/BatchPreflightModal";
+import BatchProgressDrawer from "@/components/BatchProgressDrawer";
+import { ChatGptLogo } from "@/components/icons/EngineLogos";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   GPenIcon,
   RectBubbleIcon,
@@ -30,81 +46,26 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
-
   Loader2,
   ArrowUp,
   ArrowDown,
   Trash2,
   Plus,
-  Download,
   RefreshCcw,
-  ZoomIn,
-  ZoomOut,
-  Maximize,
-  MessageSquareOff,
-  CheckCircle2,
   Flag,
   Brain,
   Tags,
   Book,
   Zap,
-  Scan,
   Crosshair,
   Eye,
   EyeOff,
   ChevronDown,
   Sliders,
-
+  ExternalLink,
+  AlertTriangle,
+  Settings,
 } from "lucide-react";
-
-const MAX_AI_IMAGE_WIDTH = 1600;
-const AI_IMAGE_QUALITY = 0.88;
-
-const inferImageMimeType = (path: string) => {
-  const normalizedPath = path.toLowerCase();
-
-  if (normalizedPath.endsWith(".png")) {
-    return "image/png";
-  }
-
-  if (normalizedPath.endsWith(".webp")) {
-    return "image/webp";
-  }
-
-  return "image/jpeg";
-};
-
-const optimizeImageForAi = async (dataUrl: string) => {
-  if (!dataUrl) {
-    return "";
-  }
-
-  return new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      const scale = image.width > MAX_AI_IMAGE_WIDTH ? MAX_AI_IMAGE_WIDTH / image.width : 1;
-      const width = Math.max(1, Math.round(image.width * scale));
-      const height = Math.max(1, Math.round(image.height * scale));
-
-      canvas.width = width;
-      canvas.height = height;
-
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("Nao foi possivel preparar a imagem para a IA."));
-        return;
-      }
-
-      context.drawImage(image, 0, 0, width, height);
-      const optimizedDataUrl = canvas.toDataURL("image/jpeg", AI_IMAGE_QUALITY);
-      resolve(optimizedDataUrl.split(",")[1] ?? "");
-    };
-
-    image.onerror = () => reject(new Error("Falha ao otimizar imagem para a IA."));
-    image.src = dataUrl;
-  });
-};
 
 const ZoomControls = () => {
   const { zoomIn, zoomOut, resetTransform } = useControls();
@@ -145,7 +106,17 @@ const ZoomControls = () => {
   );
 };
 
-const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+interface EditorViewProps {
+  onBack: () => void;
+  onOpenSettings?: () => void;
+  onBatchActiveChange?: (active: boolean) => void;
+}
+
+const EditorView: React.FC<EditorViewProps> = ({
+  onBack,
+  onOpenSettings,
+  onBatchActiveChange,
+}) => {
   const { t } = useTranslation();
   const {
     pages,
@@ -163,6 +134,9 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     customApiKey,
     translationEngine,
     geminiModel,
+    chatGptModel,
+    chatGptSession,
+    chatGptModels,
     ollamaModel,
     openAiCompatibleProvider,
     openAiCompatibleModel,
@@ -173,17 +147,19 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setAiInferBlockTypesEnabled,
     aiSecondPassEnabled,
     setAiSecondPassEnabled,
+    batchPaidTierOverride,
+    setBatchPaidTierOverride,
     currentProjectId,
     clearStore,
     cancelPendingSaves,
     glossary,
     processingQueue,
-    addToProcessingQueue,
-    removeFromProcessingQueue,
+    batchPageStatuses,
     translationProfile,
   } = useMangaStore();
 
   const { theme } = useTheme();
+  const batch = useBatchTranslation();
 
   const currentPage = pages[currentPageIndex];
   const isLastPage = currentPageIndex === pages.length - 1;
@@ -191,11 +167,16 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [translationStatus, setTranslationStatus] = useState("Preparando traducao...");
   const [translationStartedAt, setTranslationStartedAt] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [imgBase64, setImgBase64] = useState<string>("");
   const [showFinishModal, setShowFinishModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showGlossaryModal, setShowGlossaryModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showBatchPreflightModal, setShowBatchPreflightModal] = useState(false);
+  const [showConfirmLeaveBatch, setShowConfirmLeaveBatch] = useState(false);
+  const [chatGptLimitModal, setChatGptLimitModal] = useState<{
+    open: boolean;
+    message: string;
+  }>({ open: false, message: "" });
   const [finishAfterExport, setFinishAfterExport] = useState(false);
   const [statusModal, setStatusModal] = useState<{
     isOpen: boolean;
@@ -214,9 +195,21 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [openMenu, setOpenMenu] = useState<"ai" | "tools" | "export" | null>(null);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+  const filmstripItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [canvasElement, setCanvasElement] = useState<HTMLDivElement | null>(null);
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);
+
+  useEffect(() => {
+    onBatchActiveChange?.(batch.isBatchActive);
+  }, [batch.isBatchActive, onBatchActiveChange]);
+
+  useEffect(() => {
+    const activePage = pages[currentPageIndex];
+    if (!activePage) return;
+    const chipEl = filmstripItemRefs.current[activePage.id];
+    chipEl?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [currentPageIndex, pages]);
 
   useEffect(() => {
     if (!canvasElement) {
@@ -343,38 +336,8 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
 
-  // Usar o objeto currentPage inteiro como dep recarregaria a imagem a cada
-  // edicao de bloco; id/path ja bastam (disable na linha das deps).
-  useEffect(() => {
-    async function loadPageImage() {
-      if (!currentPage) return;
-
-      setImgBase64("");
-
-      try {
-        const cleanPath = currentPage.path
-          .replace("http://asset.localhost/", "")
-          .replace(/%2F/g, "/")
-          .replace(/%3A/g, ":");
-
-        const contents = await readFile(cleanPath);
-        const blob = new Blob([contents], { type: inferImageMimeType(cleanPath) });
-        const reader = new FileReader();
-        reader.onloadend = () => setImgBase64(reader.result as string);
-        reader.readAsDataURL(blob);
-      } catch (error) {
-        console.error("Erro ao carregar imagem via FS:", error);
-      }
-    }
-
-    loadPageImage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPageIndex, currentPage?.id, currentPage?.path]);
-
   // Atalhos globais de teclado. Registrado antes do early return abaixo para
   // respeitar as Rules of Hooks (hooks nao podem ser condicionais).
-  // handleTranslate/nextPage/prevPage sao recriados a cada render; as deps
-  // abaixo ja cobrem os valores que eles leem (disable na linha das deps).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const isTyping = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
@@ -400,7 +363,7 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPageIndex, currentPage?.id, isTranslating, apiKey, imgBase64, translationEngine, geminiModel]);
+  }, [currentPageIndex, currentPage?.id, isTranslating, apiKey, translationEngine, geminiModel, chatGptModel, chatGptSession.status]);
 
   const currentPageBlocks = currentPage?.blocks;
   const displayedBubbles = useMemo(() => {
@@ -445,6 +408,43 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
 
+  const resolvedChatGptModel =
+    chatGptModel || chatGptModels[0]?.slug || "gpt-6.2-sol";
+  const activeModelId =
+    translationEngine === "gemini"
+      ? geminiModel
+      : translationEngine === "chatgpt"
+        ? resolvedChatGptModel
+        : translationEngine === "ollama"
+          ? ollamaModel
+          : openAiCompatibleModel;
+  const activeModelLabel =
+    translationEngine === "gemini"
+      ? getGeminiModelOption(geminiModel).label
+      : translationEngine === "chatgpt"
+        ? chatGptModels.find((m) => m.slug === resolvedChatGptModel)?.displayName ??
+          resolvedChatGptModel
+        : translationEngine === "ollama"
+          ? getOllamaModelOption(ollamaModel).label
+          : selectedOpenAiProvider.models.find((m) => m.id === openAiCompatibleModel)?.label ??
+            openAiCompatibleModel;
+
+  const handleOpenChatGptUsage = async () => {
+    try {
+      await openUrl(CHATGPT_USAGE_URL);
+    } catch (err) {
+      console.error("Erro ao abrir pagina de uso do ChatGPT:", err);
+    }
+  };
+
+  const handleBackRequest = () => {
+    if (batch.isBatchActive) {
+      setShowConfirmLeaveBatch(true);
+      return;
+    }
+    onBack();
+  };
+
   const handleTranslate = async () => {
     if (translationEngine === "gemini" && !apiKey) {
       setStatusModal({
@@ -454,6 +454,31 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         type: "error",
       });
       return;
+    }
+
+    if (translationEngine === "chatgpt") {
+      if (chatGptSession.status !== "connected") {
+        setStatusModal({
+          isOpen: true,
+          title: "ChatGPT Desconectado",
+          description:
+            chatGptSession.status === "reauth_required"
+              ? "Sua sessão ChatGPT expirou. Reconecte sua conta em Configurações -> Motores de IA."
+              : "Conecte sua conta ChatGPT (Plus/Pro/Go/Business) em Configurações -> Motores de IA antes de gerar o AI Draft.",
+          type: "warning",
+        });
+        return;
+      }
+      if (!chatGptSession.sharing) {
+        setStatusModal({
+          isOpen: true,
+          title: "Uso do Plano Não Autorizado",
+          description:
+            "Sua conta ChatGPT está logada, mas sem permissão de uso do plano. Ative o uso do plano nas Configurações.",
+          type: "warning",
+        });
+        return;
+      }
     }
 
     if (
@@ -473,13 +498,14 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setIsTranslating(true);
     setTranslationStartedAt(Date.now());
     setTranslationStatus(
-      translationEngine === "ollama"
-        ? `Otimizando imagem para ${ollamaModel}...`
-        : translationEngine === "openaiCompatible"
-          ? `Enviando imagem para ${selectedOpenAiProvider.label}...`
-          : "Enviando imagem para o Gemini..."
+      translationEngine === "chatgpt"
+        ? `Preparando página para ${activeModelLabel} (plano ChatGPT)...`
+        : translationEngine === "ollama"
+          ? `Otimizando imagem para ${ollamaModel}...`
+          : translationEngine === "openaiCompatible"
+            ? `Preparando imagem para ${selectedOpenAiProvider.label}...`
+            : "Preparando imagem para o Gemini..."
     );
-    const base64 = await optimizeImageForAi(imgBase64);
 
     // Contexto da pagina anterior
     let previousContext: string | null = null;
@@ -493,55 +519,106 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
 
     try {
-      await translatePage(
-        translationEngine,
-        apiKey,
-        openRouterApiKey,
-        groqApiKey,
-        customApiKey,
-        geminiModel,
-        ollamaModel,
-        openAiCompatibleProvider,
-        openAiCompatibleModel,
+      const rateProfile = getProviderRateProfile({
+        engine: translationEngine,
+        openAiProvider: openAiCompatibleProvider,
         openRouterModelMode,
-        aiThinkingEnabled,
-        aiInferBlockTypesEnabled,
-        base64,
-        glossary,
-        previousContext,
-        (results) => {
-          if (results.length === 0) {
-            setStatusModal({
-              isOpen: true,
-              title: "Resposta Vazia da IA",
-              description:
-                translationEngine === "ollama"
-                  ? "O modelo local respondeu, mas nao devolveu blocos utilizaveis. Isso e comum em modelos pequenos/CPU-only. Tente outra pagina ou use Gemini."
-                  : translationEngine === "openaiCompatible"
-                    ? "O provedor respondeu, mas nao devolveu blocos utilizaveis. Confira se o modelo selecionado suporta vision."
-                  : "A IA respondeu sem blocos utilizaveis para esta pagina.",
-              type: "warning",
-            });
-            return;
-          }
+        modelId: activeModelId,
+        paidTierOverride: batchPaidTierOverride,
+      });
 
-          const newBlocks = results.map((res) => ({
-            id: crypto.randomUUID(),
-            text: res.text,
-            type: (res.type ?? "none") as BlockType,
-          }));
-          updatePage(currentPage.id, {
-            blocks: [...(currentPage.blocks || []), ...newBlocks],
-            status: "completed",
-          });
-        },
-        undefined,
-        (status) => {
-          setTranslationStatus(status.message);
-        },
-        translationProfile,
-        aiSecondPassEnabled
-      );
+      const prepared = await preparePageImageForAi(currentPage.path, {
+        maxWidth: 1600,
+        maxHeight: 2400,
+        maxBase64Bytes: rateProfile.maxBase64Bytes,
+        sliceWebtoons: true,
+      });
+
+      const aggregated: Array<{ text: string; type?: BlockType }> = [];
+      let rollingContext = previousContext;
+
+      for (let idx = 0; idx < prepared.slices.length; idx += 1) {
+        const slice = prepared.slices[idx];
+        if (prepared.isWebtoonSliced) {
+          setTranslationStatus(
+            `Webtoon longo detectado: traduzindo fatia ${idx + 1}/${prepared.slices.length}...`
+          );
+        }
+
+        let sliceResults: Array<{ text: string; type?: BlockType }> = [];
+        await translatePage(
+          translationEngine,
+          apiKey,
+          openRouterApiKey,
+          groqApiKey,
+          customApiKey,
+          geminiModel,
+          ollamaModel,
+          openAiCompatibleProvider,
+          openAiCompatibleModel,
+          openRouterModelMode,
+          aiThinkingEnabled,
+          aiInferBlockTypesEnabled,
+          slice.base64,
+          glossary,
+          rollingContext,
+          (results) => {
+            sliceResults = results;
+          },
+          undefined,
+          (status) => {
+            setTranslationStatus(status.message);
+          },
+          translationProfile,
+          aiSecondPassEnabled,
+          { chatGptModel: resolvedChatGptModel }
+        );
+
+        const tailSet = new Set(
+          aggregated.slice(-3).map((b) => b.text.trim().toLowerCase().replace(/\s+/g, " "))
+        );
+        let skipped = 0;
+        for (const item of sliceResults) {
+          const norm = item.text.trim().toLowerCase().replace(/\s+/g, " ");
+          if (prepared.isWebtoonSliced && idx > 0 && skipped < 2 && tailSet.has(norm)) {
+            skipped += 1;
+            continue;
+          }
+          aggregated.push(item);
+        }
+
+        if (sliceResults.length > 0) {
+          rollingContext = sliceResults
+            .map((b) => `[${b.type ?? "none"}] ${b.text}`)
+            .join("\n");
+        }
+      }
+
+      if (aggregated.length === 0) {
+        setStatusModal({
+          isOpen: true,
+          title: "Resposta Vazia da IA",
+          description:
+            translationEngine === "ollama"
+              ? "O modelo local respondeu, mas nao devolveu blocos utilizaveis. Isso e comum em modelos pequenos/CPU-only. Tente outra pagina ou use Gemini."
+              : translationEngine === "chatgpt"
+                ? "O ChatGPT respondeu, mas nao detectou textos utilizaveis nesta pagina."
+                : translationEngine === "openaiCompatible"
+                  ? "O provedor respondeu, mas nao devolveu blocos utilizaveis. Confira se o modelo selecionado suporta vision."
+                  : "A IA respondeu sem blocos utilizaveis para esta pagina.",
+          type: "warning",
+        });
+      } else {
+        const newBlocks = aggregated.map((res) => ({
+          id: crypto.randomUUID(),
+          text: res.text,
+          type: (res.type ?? "none") as BlockType,
+        }));
+        updatePage(currentPage.id, {
+          blocks: [...(currentPage.blocks || []), ...newBlocks],
+          status: "completed",
+        });
+      }
     } catch (error) {
       let friendlyMessage = "Ocorreu um erro inesperado ao processar a pagina.";
       const errorInfo = error as { message?: string; statusText?: string; code?: string } | null;
@@ -551,7 +628,34 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         .toLowerCase();
       const errorCode = typeof errorInfo?.code === "string" ? errorInfo.code : "";
 
-      if (errorCode === "GEMINI_INVALID_KEY" || errorStr.includes("api key not valid") || errorStr.includes("invalid api key")) {
+      if (errorCode === "subscription_sharing_usage_limit_exceeded") {
+        setChatGptLimitModal({
+          open: true,
+          message:
+            errorInfo?.message ||
+            "Você atingiu o limite de uso semanal por aplicativo ou a janela temporária do seu plano ChatGPT.",
+        });
+        return;
+      }
+
+      if (errorCode === "subscription_sharing_user_not_eligible") {
+        friendlyMessage =
+          "Esta conta ou workspace ChatGPT não é elegível para uso externo do plano (ex.: plano Free ou acesso externo desabilitado no workspace Business/Enterprise).";
+      } else if (
+        errorCode === "chatpass_v2_scope_not_authorized" ||
+        errorCode === "chatpass_v2_invalid_authorization_context"
+      ) {
+        friendlyMessage =
+          "A permissão de uso do plano ChatGPT precisa ser reautorizada. Abra Configurações -> ChatGPT (Plano) e clique em 'Ativar uso do plano'.";
+      } else if (
+        errorCode === "reauth_required" ||
+        errorCode === "authentication_error" ||
+        errorCode === "not_signed_in"
+      ) {
+        friendlyMessage =
+          errorInfo?.message ??
+          "Sua sessão ChatGPT precisa ser reconectada em Configurações -> Motores de IA.";
+      } else if (errorCode === "GEMINI_INVALID_KEY" || errorStr.includes("api key not valid") || errorStr.includes("invalid api key")) {
         friendlyMessage = "Sua chave de API do Gemini e invalida. Verifique-a nas configuracoes.";
       } else if (errorCode === "GEMINI_RATE_LIMIT" || errorStr.includes("429") || errorStr.includes("quota") || errorStr.includes("too many requests")) {
         friendlyMessage = "O Google recusou a requisicao com 429. Isso normalmente significa quota, billing ou limite temporario no projeto do Gemini, e pode acontecer ate com chave nova.";
@@ -591,6 +695,8 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         friendlyMessage = errorInfo?.message ?? `${selectedOpenAiProvider.label} demorou demais para responder. Tente uma página mais simples ou outro modelo.`;
       } else if (errorCode === "OPENAI_COMPATIBLE_UNKNOWN") {
         friendlyMessage = errorInfo?.message ?? `${selectedOpenAiProvider.label} retornou um erro inesperado.`;
+      } else if (errorInfo?.message && translationEngine === "chatgpt") {
+        friendlyMessage = errorInfo.message;
       } else if (errorStr.includes("network") || errorStr.includes("fetch")) {
         friendlyMessage = "Erro de conexao. Verifique sua internet ou o status dos servidores da IA.";
       }
@@ -606,104 +712,6 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setTranslationStartedAt(null);
       setTranslationStatus("Preparando traducao...");
     }
-  };
-
-  const handleBatchTranslate = async (count = 5) => {
-    // Começa da pagina atual ate count paginas a frente
-    const startIndex = currentPageIndex;
-    const endIndex = Math.min(startIndex + count, pages.length);
-
-    for (let i = startIndex; i < endIndex; i++) {
-      const page = pages[i];
-      
-      // Pula se ja estiver concluida ou ja estiver na fila
-      if (page.status === 'completed' || processingQueue.includes(page.id)) {
-        continue;
-      }
-
-      // Adiciona na fila global
-      addToProcessingQueue(page.id);
-
-      // Dispara a traducao em background (sem await para nao travar o loop)
-      void (async () => {
-        try {
-          // Precisamos ler a imagem dessa pagina especifica
-          const cleanPath = page.path
-            .replace("http://asset.localhost/", "")
-            .replace(/%2F/g, "/")
-            .replace(/%3A/g, ":");
-
-          const contents = await readFile(cleanPath);
-          const blob = new Blob([contents], { type: inferImageMimeType(cleanPath) });
-          const reader = new FileReader();
-          
-          const base64Data = await new Promise<string>((resolve) => {
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.readAsDataURL(blob);
-          });
-
-          const optimizedBase64 = await optimizeImageForAi(base64Data);
-
-          // Contexto da pagina anterior para o lote
-          let previousContext: string | null = null;
-          if (i > 0) {
-            const prevPage = pages[i - 1];
-            if (prevPage.blocks && prevPage.blocks.length > 0) {
-              previousContext = prevPage.blocks
-                .map((b) => `[${b.type}] ${b.text}`)
-                .join("\n");
-            }
-          }
-
-          await translatePage(
-            translationEngine,
-            apiKey,
-            openRouterApiKey,
-            groqApiKey,
-            customApiKey,
-            geminiModel,
-            ollamaModel,
-            openAiCompatibleProvider,
-            openAiCompatibleModel,
-            openRouterModelMode,
-            aiThinkingEnabled,
-            aiInferBlockTypesEnabled,
-            optimizedBase64,
-            glossary,
-            previousContext,
-            (results) => {
-              const newBlocks = results.map((res) => ({
-                id: crypto.randomUUID(),
-                text: res.text,
-                type: (res.type ?? "none") as BlockType,
-              }));
-              updatePage(page.id, {
-                blocks: newBlocks,
-                status: "completed",
-              });
-            },
-            undefined,
-            undefined,
-            translationProfile,
-            aiSecondPassEnabled
-          );
-        } catch (error) {
-          console.error(`Erro no lote para pagina ${i}:`, error);
-        } finally {
-          removeFromProcessingQueue(page.id);
-        }
-      })();
-
-      // Pequeno delay entre disparos para nao floodar a API/Rede
-      await new Promise(r => setTimeout(r, 800));
-    }
-
-    setStatusModal({
-      isOpen: true,
-      title: "Lote Iniciado",
-      description: `Iniciamos a traducao automatica das proximas ${count} paginas em background.`,
-      type: "success",
-    });
   };
 
   const getBlockColor = (type: BlockType) => {
@@ -771,30 +779,26 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setShowExportModal(true);
   };
 
-  const isBatchProcessing = processingQueue.length > 0;
-
   return (
     <div className="flex h-full flex-col overflow-hidden border-2 border-app-border bg-app-surface shadow-ink relative">
       {/* Retícula de Nanquim e Papel Washi */}
       <div className="halftone absolute inset-0 opacity-[0.025] pointer-events-none" />
 
-      {/* Overlay de Notificação do Batch (IA em Lote) */}
-      {isBatchProcessing && (
-        <div className="absolute right-6 top-16 z-[70] flex items-center gap-3 border-2 border-app-accent bg-app-card px-4 py-2.5 shadow-ink animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="flex h-7 w-7 items-center justify-center border-2 border-app-accent border-t-transparent animate-spin" />
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="font-brush text-sm text-app-accent">[雷]</span>
-              <span className="font-pixel text-[10px] font-bold uppercase tracking-wider text-app-text-primary">
-                IA em Lote Ativa
-              </span>
-            </div>
-            <span className="font-mono text-[9px] text-app-text-secondary">
-              Processando {processingQueue.length} {processingQueue.length === 1 ? "página" : "páginas"} em background...
-            </span>
-          </div>
-        </div>
-      )}
+      {/* Central de Progresso do Lote (Modo ULTRA / 100+ Páginas) */}
+      <BatchProgressDrawer
+        snapshot={batch.snapshot}
+        onPause={batch.pauseBatch}
+        onResume={batch.resumeBatch}
+        onCancel={batch.cancelBatch}
+        onRetryFailed={batch.retryFailed}
+        onSkipCooldown={batch.skipCooldown}
+        onDismiss={batch.dismissBatch}
+        onSelectPage={(pageIndex) => useMangaStore.getState().setPageIndex(pageIndex)}
+        onOpenSettings={onOpenSettings}
+        onOpenChatGptUsage={() => {
+          void handleOpenChatGptUsage();
+        }}
+      />
 
       {/* Barra de Ferramentas Editorial Superior (Top Action Bar) */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-app-border bg-app-card/90 px-5 py-3 z-20 relative">
@@ -802,7 +806,7 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <div className="flex items-center gap-3 flex-wrap">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBackRequest}
             className="btn border-2 border-app-border bg-app-surface px-3 py-1 font-bold text-xs uppercase tracking-wider text-app-text-primary shadow-ink-sm hover:border-app-accent hover:shadow-ink flex items-center gap-1.5 transition-all"
           >
             <ChevronLeft size={16} />
@@ -868,6 +872,24 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
         {/* Direita: Menus Organizados & Ação Principal */}
         <div ref={menuContainerRef} className="flex items-center gap-2 relative">
+          {/* Indicador ativo de Plano ChatGPT (exigido pelas diretrizes SIWC) */}
+          {translationEngine === "chatgpt" &&
+            chatGptSession.status === "connected" &&
+            chatGptSession.sharing && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleOpenChatGptUsage();
+                }}
+                title="Usando cota da sua assinatura ChatGPT — clique para gerenciar uso"
+                className="hidden xl:flex items-center gap-1.5 border-2 border-emerald-600/50 bg-emerald-500/10 px-2.5 py-1 font-pixel text-[9px] font-bold uppercase tracking-wider text-emerald-500 hover:bg-emerald-500/20 shadow-ink-sm transition-all"
+              >
+                <ChatGptLogo className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Usando plano ChatGPT</span>
+                <ExternalLink size={10} />
+              </button>
+            )}
+
           {/* Menu 1: IA & LOTE */}
           <div className="relative">
             <button
@@ -891,22 +913,22 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                 </div>
 
                 <div className="mt-1.5 flex flex-col gap-1">
-                  {/* Batch 5 */}
+                  {/* Modo ULTRA / Lote 100+ */}
                   <button
                     type="button"
                     onClick={() => {
                       setOpenMenu(null);
-                      handleBatchTranslate(5);
+                      setShowBatchPreflightModal(true);
                     }}
-                    disabled={isTranslating}
+                    disabled={isTranslating || batch.isBatchActive}
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-bold uppercase tracking-wider text-app-text-primary hover:bg-app-surface hover:text-amber-500 transition-colors disabled:opacity-40"
                   >
                     <div className="flex items-center gap-2">
                       <Zap size={14} className="text-amber-500" />
-                      <span>Processar Lote (Batch 5)</span>
+                      <span>Lote / Modo ULTRA...</span>
                     </div>
-                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-pixel text-[8px] text-amber-500">
-                      AUTO
+                    <span className="rounded border border-app-accent/40 bg-app-accent/15 px-1.5 py-0.5 font-pixel text-[8px] font-black text-app-accent">
+                      100+
                     </span>
                   </button>
 
@@ -1547,6 +1569,105 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         onClose={() => setShowProfileModal(false)}
       />
 
+      <BatchPreflightModal
+        open={showBatchPreflightModal}
+        onOpenChange={setShowBatchPreflightModal}
+        pages={pages}
+        currentPageIndex={currentPageIndex}
+        engine={translationEngine}
+        openAiProvider={openAiCompatibleProvider}
+        openRouterModelMode={openRouterModelMode}
+        modelLabel={activeModelLabel}
+        modelId={activeModelId}
+        aiSecondPassEnabled={aiSecondPassEnabled}
+        aiThinkingEnabled={aiThinkingEnabled}
+        paidTierOverride={batchPaidTierOverride}
+        onChangePaidTierOverride={setBatchPaidTierOverride}
+        onConfirm={(config) => {
+          const result = batch.startBatch(config);
+          if (result.started) {
+            setShowBatchPreflightModal(false);
+          } else {
+            setStatusModal({
+              isOpen: true,
+              title: "Não foi possível iniciar o lote",
+              description: result.error ?? "Verifique as configurações do motor selecionado.",
+              type: "warning",
+            });
+          }
+        }}
+      />
+
+      <ConfirmModal
+        isOpen={showConfirmLeaveBatch}
+        onClose={() => setShowConfirmLeaveBatch(false)}
+        onConfirm={() => {
+          batch.cancelBatch();
+          setShowConfirmLeaveBatch(false);
+          onBack();
+        }}
+        title="Sair enquanto o lote está ativo?"
+        description="As páginas já concluídas já estão salvas no banco SQLite local, mas as traduções em andamento serão canceladas ao sair do editor."
+        confirmText="Cancelar lote e sair"
+        variant="destructive"
+      />
+
+      {/* Modal customizado de limite de uso do plano ChatGPT (429 subscription_sharing_usage_limit_exceeded) */}
+      <Dialog
+        open={chatGptLimitModal.open}
+        onOpenChange={(open) => setChatGptLimitModal((prev) => ({ ...prev, open }))}
+      >
+        <DialogContent className="max-w-lg border-2 border-app-text-primary bg-app-card p-6 shadow-ink-lg">
+          <DialogHeader>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="inline-grid h-11 w-11 place-items-center border-2 border-app-text-primary bg-amber-500 text-black shadow-ink-sm -rotate-2">
+                <AlertTriangle size={20} />
+              </div>
+              <div>
+                <div className="font-pixel text-[9px] font-bold uppercase tracking-widest text-amber-500">
+                  CHATGPT PLAN USAGE // 429
+                </div>
+                <DialogTitle className="font-display text-2xl uppercase tracking-wider text-app-text-primary">
+                  Limite de uso atingido
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="font-mono text-xs leading-relaxed text-app-text-secondary space-y-2">
+              <p>{chatGptLimitModal.message}</p>
+              <p>
+                Isso pode refletir o teto semanal configurado para o MangAI Translator ou a janela de
+                uso do seu plano — não significa necessariamente que toda a sua assinatura acabou.
+              </p>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={() => {
+                  setChatGptLimitModal({ open: false, message: "" });
+                  onOpenSettings();
+                }}
+                className="btn border-2 border-app-border bg-app-surface px-4 py-2 font-display text-xs uppercase tracking-wider text-app-text-primary hover:border-app-accent shadow-ink-sm flex items-center gap-1.5"
+              >
+                <Settings size={13} />
+                <span>Trocar motor de IA</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                void handleOpenChatGptUsage();
+              }}
+              className="btn primary border-2 border-emerald-500 bg-app-text-primary px-5 py-2 font-display text-sm font-normal uppercase tracking-wider text-app-bg shadow-ink hover:border-emerald-400 flex items-center gap-1.5"
+            >
+              <span>Gerenciar uso</span>
+              <ExternalLink size={12} />
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Tira de Contato Inferior (Filmstrip / Navegação por Páginas) */}
       <footer className="flex h-16 items-center justify-between border-t-2 border-app-border bg-app-card px-6 shadow-ink-sm z-20 relative">
         <button
@@ -1562,25 +1683,44 @@ const EditorView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {/* Filmstrip / Contato de Páginas */}
         <div className="no-scrollbar flex max-w-[50%] items-center gap-2 overflow-x-auto px-4 py-2 border-x border-dashed border-app-border">
           {pages.map((page, index) => {
-            const isProcessing = processingQueue.includes(page.id);
+            const batchStatus = batchPageStatuses[page.id];
+            const isProcessing =
+              processingQueue.includes(page.id) ||
+              batchStatus === "preparing" ||
+              batchStatus === "translating" ||
+              batchStatus === "saving";
+            const isQueued = batchStatus === "queued";
+            const isFailed = batchStatus === "failed";
             const isCurrent = index === currentPageIndex;
             const isCompleted = page.status === "completed";
 
             return (
               <div
-                key={index}
-                title={`Página ${index + 1}${isProcessing ? " (Traduzindo...)" : isCompleted ? " (Concluída)" : ""}`}
+                key={page.id}
+                ref={(el) => {
+                  filmstripItemRefs.current[page.id] = el;
+                }}
+                title={`Página ${index + 1}${isProcessing ? " (Traduzindo...)" : isFailed ? " (Falhou no lote)" : isQueued ? " (Na fila do lote)" : isCompleted ? " (Concluída)" : ""}`}
                 className={`relative cursor-pointer flex-shrink-0 transition-all flex flex-col items-center justify-center font-pixel text-[9px] font-bold select-none ${
                   isCurrent
                     ? "h-8 w-9 border-2 border-app-accent bg-app-surface text-app-accent shadow-ink-sm -translate-y-0.5"
-                    : isCompleted
-                      ? "h-7 w-7 border border-emerald-600/60 bg-emerald-500/10 text-emerald-500 hover:border-emerald-600"
-                      : "h-7 w-7 border border-app-border bg-app-surface/60 text-app-text-secondary/60 hover:border-app-text-primary hover:text-app-text-primary"
+                    : isFailed
+                      ? "h-7 w-7 border-2 border-rose-600 bg-rose-500/15 text-rose-500 hover:border-rose-500"
+                      : isQueued
+                        ? "h-7 w-7 border border-dashed border-amber-500/80 bg-amber-500/10 text-amber-500 hover:border-amber-500"
+                        : isCompleted
+                          ? "h-7 w-7 border border-emerald-600/60 bg-emerald-500/10 text-emerald-500 hover:border-emerald-600"
+                          : "h-7 w-7 border border-app-border bg-app-surface/60 text-app-text-secondary/60 hover:border-app-text-primary hover:text-app-text-primary"
                 }`}
                 onClick={() => useMangaStore.getState().setPageIndex(index)}
               >
                 <span>{index + 1}</span>
-                {isCompleted && (
+                {isFailed && (
+                  <span className="font-brush text-[8px] leading-none absolute -bottom-1 -right-1 bg-rose-600 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center">
+                    誤
+                  </span>
+                )}
+                {!isFailed && isCompleted && (
                   <span className="font-brush text-[8px] leading-none absolute -bottom-1 -right-1 bg-emerald-600 text-white rounded-full w-3 h-3 flex items-center justify-center">
                     済
                   </span>

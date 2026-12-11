@@ -1,6 +1,15 @@
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { GlossaryTerm } from "./dbService";
 import { buildEditorialSystemPrompt, buildEditorialUserPrompt } from "./promptBuilderService";
+import { TranslationServiceError } from "./translationErrors";
 import type { TranslationProfile } from "@/store/useMangaStore";
+
+const isTauriRuntime = () =>
+  typeof window !== "undefined" &&
+  ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+
+const performOllamaFetch = (input: string, init?: RequestInit): Promise<Response> =>
+  isTauriRuntime() ? tauriFetch(input, init) : fetch(input, init);
 
 const VALID_BLOCK_TYPES = new Set(["rect", "outside", "thought", "double", "none"]);
 const OLLAMA_REQUEST_TIMEOUT_MS = 8 * 60 * 1000;
@@ -212,6 +221,10 @@ const salvageBlocksFromBrokenJson = (rawText: string): OllamaTranslationBlock[] 
   return blocks;
 };
 
+export interface OllamaRuntimeOptions {
+  signal?: AbortSignal;
+}
+
 export const translateImage = async (
   base64Image: string,
   model: string,
@@ -221,11 +234,20 @@ export const translateImage = async (
   previousContext: string | null = null,
   onChunk?: (chunk: string) => void,
   onStatusChange?: (update: OllamaStatusUpdate) => void,
-  profile?: TranslationProfile
+  profile?: TranslationProfile,
+  runtimeOptions?: OllamaRuntimeOptions
 ) => {
+  const externalSignal = runtimeOptions?.signal;
+  if (externalSignal?.aborted) {
+    throw new TranslationServiceError("ABORTED", "Traducao no Ollama cancelada.");
+  }
+
   const requestLabel = `[ollama] ${model} #${Date.now()}`;
   let timerRunning = false;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let didTimeout = false;
+  let abortedByCaller = false;
+  let cleanupExternalAbort: (() => void) | null = null;
 
   const endTimer = () => {
     if (!timerRunning) {
@@ -245,9 +267,21 @@ export const translateImage = async (
     timerRunning = true;
 
     const controller = new AbortController();
-    timeoutId = setTimeout(() => controller.abort(), OLLAMA_REQUEST_TIMEOUT_MS);
+    const onExternalAbort = () => {
+      abortedByCaller = true;
+      controller.abort();
+    };
+    if (externalSignal) {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+      cleanupExternalAbort = () => externalSignal.removeEventListener("abort", onExternalAbort);
+    }
 
-    const fetchPromise = fetch("http://localhost:11434/api/chat", {
+    timeoutId = setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, OLLAMA_REQUEST_TIMEOUT_MS);
+
+    const fetchPromise = performOllamaFetch("http://localhost:11434/api/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -336,8 +370,18 @@ export const translateImage = async (
   } catch (error) {
     endTimer();
 
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new Error(
+    if (abortedByCaller || externalSignal?.aborted) {
+      throw new TranslationServiceError("ABORTED", "Traducao no Ollama cancelada.", {
+        cause: error,
+      });
+    }
+
+    if (
+      didTimeout ||
+      (error instanceof DOMException && error.name === "AbortError")
+    ) {
+      throw new TranslationServiceError(
+        "TIMEOUT",
         `Tempo limite excedido ao aguardar o Ollama (${Math.round(
           OLLAMA_REQUEST_TIMEOUT_MS / 60000
         )} min).`,
@@ -351,5 +395,6 @@ export const translateImage = async (
     if (timeoutId) {
       clearTimeout(timeoutId);
     }
+    cleanupExternalAbort?.();
   }
 };

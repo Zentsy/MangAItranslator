@@ -102,14 +102,33 @@ export const dbService = {
       [projectId]
     );
 
-    const fullPages: MangaPage[] = [];
-    for (const page of pages) {
-      const blocks = await db.select<BlockRow[]>(
-        "SELECT * FROM blocks WHERE page_id = $1 ORDER BY order_index ASC",
-        [page.id]
-      );
+    if (pages.length === 0) {
+      return [];
+    }
 
-      fullPages.push({
+    const allBlocks = await db.select<BlockRow[]>(
+      `SELECT b.*
+       FROM blocks b
+       INNER JOIN pages p ON p.id = b.page_id
+       WHERE p.project_id = $1
+       ORDER BY p.order_index ASC, b.order_index ASC`,
+      [projectId]
+    );
+
+    const blocksByPageId = new Map<string, BlockRow[]>();
+    for (const block of allBlocks) {
+      const existing = blocksByPageId.get(block.page_id);
+      if (existing) {
+        existing.push(block);
+      } else {
+        blocksByPageId.set(block.page_id, [block]);
+      }
+    }
+
+    return pages.map((page) => {
+      const blocks = blocksByPageId.get(page.id) ?? [];
+
+      return {
         id: page.id,
         url: resolveAssetUrl(page.path) || "",
         path: page.path,
@@ -133,10 +152,8 @@ export const dbService = {
                 }
               : undefined,
         })),
-      });
-    }
-
-    return fullPages;
+      };
+    });
   },
 
   async savePage(projectId: string, page: MangaPage, orderIndex: number) {

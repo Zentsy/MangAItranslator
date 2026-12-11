@@ -7,8 +7,43 @@ on:
       - "v*"
 
 jobs:
+  verify:
+    if: github.repository == 'Zentsy/MangAItranslator'
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck & Vite build
+        run: npm run build
+
+      - name: Batch ULTRA stress tests (Node)
+        run: node --test --experimental-strip-types src/services/__tests__/batchQueueService.test.ts
+
+      - name: Rust backend & SQLite WAL tests
+        working-directory: src-tauri
+        run: cargo test -- --nocapture
+
   publish-tauri:
     if: github.repository == 'Zentsy/MangAItranslator'
+    needs: verify
     permissions:
       contents: write
 
@@ -22,7 +57,7 @@ jobs:
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: "24"
           cache: npm
 
       - name: install Rust stable

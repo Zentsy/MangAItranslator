@@ -11,8 +11,8 @@ Desktop app para localização assistida de mangá e quadrinhos. Conheça a demo
   <a href="https://github.com/Zentsy/MangAItranslator/releases/latest">
     <img alt="Baixar para Windows x64" src="https://img.shields.io/badge/Baixar-Windows%20x64-00A884?style=for-the-badge&logo=windows&logoColor=white">
   </a>
-  <a href="https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.2">
-    <img alt="Release atual v0.4.2" src="https://img.shields.io/badge/Release-v0.4.2-2F3342?style=for-the-badge">
+  <a href="https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5">
+    <img alt="Release atual v0.4.5" src="https://img.shields.io/badge/Release-v0.4.5-2F3342?style=for-the-badge">
   </a>
   <a href="https://ko-fi.com/zentsy">
     <img alt="Apoiar no Ko-fi" src="https://img.shields.io/badge/Apoiar-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white">
@@ -30,7 +30,7 @@ O MangAI Translator ajuda você a importar um capítulo, gerar um rascunho com I
 
 - **Site Oficial**: [zentsy.github.io/MangAItranslator](https://zentsy.github.io/MangAItranslator/) — Apresentação visual detalhada, fluxo de trabalho, galeria e download rápido.
 - **Baixar a versão mais recente**: [GitHub Releases (Instalador Windows x64)](https://github.com/Zentsy/MangAItranslator/releases/latest)
-- **Release atual**: [v0.4.2](https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.2)
+- **Release atual**: [v0.4.5](https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5)
 
 Se o projeto te ajudar e você quiser apoiar o desenvolvimento contínuo, você pode contribuir no [Ko-fi](https://ko-fi.com/zentsy).
 
@@ -53,12 +53,12 @@ Se você baixou o app deste repositório oficial e quiser testar mesmo assim, re
 - **Preset Especializado Japonês Raw $\rightarrow$ PT-BR**: prompt avançado para contornar kanjis homófonos, leitura vertical (*tategaki*) e sutilezas de furiganas.
 - **Segunda Passada de Naturalidade (PT-BR)**: polimento inteligente de fluidez em diálogos preservando contexto dramático e pontuação de quadrinhos.
 - **Iconografia Autoral Vetorial**: substituição integral de ícones genéricos por ilustrações SVG puras de Pena G, tinteiros e balões de mangá (adeus AI slop).
-- **Tradução em Lote (Batch Queue)**: fila de processamento sequencial de múltiplas páginas com monitor de progresso em tempo real no cabeçalho do editor.
-- **Glossário Local por Projeto**: termos, nomes próprios e golpes persistidos em banco SQLite local e injetados diretamente nos prompts.
+- **Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons)**: fila assíncrona com seleção de escopo (*Não traduzidas*, *Todas*, *Intervalo* ou *Próximas N*), modos *Seguro / Rápido / ULTRA*, controle adaptativo de rate limit (429), fatiamento automático de tiras Webtoon longas, pausa/retomada e reprocessamento isolado de falhas.
+- **Glossário Local por Projeto**: termos, nomes próprios e golpes persistidos em banco SQLite local (modo WAL) e injetados diretamente nos prompts.
 - **Memória de Curto Prazo**: contexto transmitido entre páginas consecutivas para manter consistência narrativa e de pronomes.
 - **Atalhos Rápidos de Produtividade**: tecla `M` para mesclar balões adjacentes, `S` para trocar ordem de leitura e navegação por teclado.
-- **Cofre Seguro de Chaves (Keyring)**: isolamento de chaves de API com proteção criptográfica nativa do sistema operacional.
-- **Multi-Provedores de IA**: suporte nativo a Google Gemini, OpenRouter (Auto-Free inteligente), Groq Cloud e modelos locais via LM Studio e Ollama.
+- **Cofre Seguro de Chaves (Keyring + AES-256)**: isolamento de chaves de API e sessões OAuth com proteção criptográfica nativa do sistema operacional.
+- **Multi-Provedores de IA**: suporte nativo a Google Gemini, **ChatGPT (Plano via OAuth · Beta)**, OpenRouter (Auto-Free inteligente), Groq Cloud e modelos locais via LM Studio e Ollama.
 - **Exportação Estruturada**: saída editorial limpa em formatos `.txt` e `.docx`.
 - **Auto-Updater Embutido**: checagem, download e atualização com validação criptográfica pelo próprio app.
 
@@ -67,6 +67,7 @@ Se você baixou o app deste repositório oficial e quiser testar mesmo assim, re
 ### Recomendado
 
 - `Gemini`: melhor experiência geral para qualidade, OCR e consistência (Gemini 4 Hydrogen, Gemini 4 Argon e Gemini 3.8 Flash nativos).
+- `ChatGPT (Plano · Beta)`: conecte sua assinatura ChatGPT Plus, Pro, Go ou Business via *Sign in with ChatGPT* (OAuth 2.0 + PKCE) sem precisar criar API Key separada.
 - `Groq`: modo turbo para páginas leves com velocidade quase instantânea no hardware LPU.
 - `OpenRouter Auto grátis`: seleciona automaticamente modelos vision gratuitos com rotação de chaves e fallback seguro.
 
@@ -78,6 +79,14 @@ Se você baixou o app deste repositório oficial e quiser testar mesmo assim, re
 ### Importante sobre modelos grátis
 
 No OpenRouter, a qualidade depende do modelo gratuito disponível no momento. O app tenta corrigir respostas duplicadas, vazias ou mal formatadas, filtra automaticamente blocos internos de raciocínio (`<think>`) e tem fallback inteligente, mas alguns modelos pequenos podem apenas transcrever o texto em vez de traduzir.
+
+## ⚡ Novidades da Versão 0.4.5
+
+- **Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons)**: substitui o antigo lote fixo de 5 páginas por uma engine completa com pré-voo editorial, escolha de escopo (*Não traduzidas*, *Todas*, *Intervalo De–Até* ou *Próximas N*), perfis *Seguro (1×)* / *Rápido* / *ULTRA (até 5×)*, controle adaptativo AIMD com cooldown coordenado para erros `429`, **Pausar / Retomar / Cancelar** sem perder páginas já salvas e **Reprocessar Falhas**.
+- **Auto-Fatiamento de Webtoons Longos & Leitura Lazy**: tiras verticais extensas (`> 3200px`) são divididas automaticamente em fatias com sobreposição para evitar estouro de canvas e preservar a nitidez de OCR, mantendo consumo de memória estável em volumes de 100+ páginas.
+- **Entrar com ChatGPT — Sign in with ChatGPT (OAuth 2.0 + PKCE · Beta)**: assinantes ChatGPT Plus, Pro, Go e Business podem conectar sua própria conta diretamente no app (com cofre criptografado AES-256-GCM + Keyring, seletor dinâmico de modelos, suporte a múltiplas contas e link direto para gerenciar uso).
+- **Pool SQLite em Modo WAL & Performance de Projetos Grandes**: transações concorrentes com `BEGIN IMMEDIATE` + `busy_timeout` eliminam travamentos durante lotes paralelos, e o carregamento de capítulos extensos foi otimizado para apenas 2 consultas ao banco.
+- **Blindagem Contínua de Segurança & CI de Testes**: atualizações preventivas zerando vulnerabilidades recentes em dependências (`cross-spawn`, `minimatch`, `i18next` e `cookie`) + esteira automatizada de testes executada antes de cada publicação.
 
 ## 🛠️ Novidades da Versão 0.4.2
 
@@ -135,10 +144,10 @@ O editor é o coração do app, agora com monitor de tradução em lote em tempo
 
 ### Fluxo de Trabalho & Produtividade
 
-| Tradução em Lote (Batch) | Glossário por Projeto |
+| Modo ULTRA (100+ Páginas & Webtoons) | Glossário por Projeto |
 | --- | --- |
-| ![Fila de tradução em lote](screenshots/batch.png) | ![Modal de glossário persistente](screenshots/glossario.png) |
-| Enfileire múltiplas páginas e acompanhe o progresso em tempo real enquanto revisa. | Defina termos, nomes e golpes persistidos em SQLite injetados nos prompts. |
+| ![Modo ULTRA de tradução em lote](screenshots/batch.png) | ![Modal de glossário persistente](screenshots/glossario.png) |
+| Enfileire 100+ páginas com controle adaptativo AIMD, auto-fatiamento de Webtoons e pausa/retomada. | Defina termos, nomes e golpes persistidos em SQLite injetados nos prompts. |
 
 | Dashboard e Projetos | Exportação Editorial |
 | --- | --- |
@@ -163,8 +172,9 @@ O editor é o coração do app, agora com monitor de tradução em lote em tempo
 
 ## Roadmap
 
-### Próximo Ciclo: Fase v0.5.0 (Colaboração & Typesetting Assistido)
+### Próximo Ciclo: Fase v0.5.0 (App Android Oficial & Typesetting Assistido)
 
+- **App Android Oficial**: versão mobile completa do MangAI Translator para traduzir e revisar capítulos direto no celular, com importação multi-imagem, navegação otimizada para toque e sincronia total com os recursos do desktop.
 - **Typesetter Helper Visual**: renderização prévia do texto traduzido diretamente dentro dos balões na imagem com tipografias clássicas de mangá embutidas.
 - **Dicionário de Onomatopeias (SFX)**: catálogo interativo integrado de efeitos sonoros japoneses (擬音語・擬態語) com sugestões de adaptação para quadrinhos.
 - **Pacote de Projeto `.mangai`**: exportação e importação empacotada de projetos completos (imagens, cache, SQLite e histórico) para troca rápida entre equipes de scanlation.
@@ -181,7 +191,7 @@ O editor é o coração do app, agora com monitor de tradução em lote em tempo
 
 - Limpeza inteligente de balões e *redraw* automático assistido.
 - Importação e exportação de glossários em CSV/JSON para reutilização entre capítulos.
-- Personalização tipográfica no editor e modo leitor mobile para revisão remota.
+- Personalização tipográfica e refinamentos de contraste no editor.
 
 ## Desenvolvimento
 
@@ -234,7 +244,7 @@ O deploy para produção gera um bundle standalone unificado (`site/index.html`)
 
 ## Status do projeto
 
-O app está funcional e pronto para uso real no Windows. Com a chegada da **v0.4.2**, o projeto consolida a identidade visual Nanquim & Washi, suporte a Gemini 4, zoom responsivo na prancheta, proteção anti-transcrição em inglês e zero alertas conhecidos de segurança.
+O app está funcional e pronto para uso real no Windows. Com a chegada da **v0.4.5**, o MangAI Translator entrega o **Modo ULTRA de tradução em lote (100+ páginas & Webtoons)**, integração oficial **Sign in with ChatGPT (OAuth · Beta)**, banco SQLite WAL de alta concorrência e zero alertas conhecidos de segurança.
 
 ## Uso responsável
 

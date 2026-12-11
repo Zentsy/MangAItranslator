@@ -1,6 +1,6 @@
 [package]
 name = "mangai-translator"
-version = "0.4.2"
+version = "0.4.5"
 description = "MangAI Translator desktop app"
 authors = ["Levi Brsnipa"]
 license = "MIT"
@@ -30,6 +30,13 @@ tauri-plugin-fs = "2.4.5"
 tauri-plugin-process = "2"
 tauri-plugin-http = "2"
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+tokio = { version = "1", features = ["net", "sync", "time", "rt-multi-thread", "macros", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+futures-util = "0.3"
+ring = "0.17"
+base64 = "0.22"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
