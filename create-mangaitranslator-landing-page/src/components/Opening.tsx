@@ -194,8 +194,8 @@ export default function Opening() {
                   className="aspect-[16/10] w-full border-2 border-paper/20 object-cover object-top"
                 />
                 <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/70">
-                  <span>batch.png</span>
-                  <span className="text-verm">一括翻訳</span>
+                  <span>batch.png — modo ULTRA 100+</span>
+                  <span className="text-verm">雷</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -255,8 +255,8 @@ export default function Opening() {
         <div className="mx-auto mt-20 max-w-7xl px-5 pb-16">
           <div className="grid grid-cols-2 border-[3px] border-ink bg-paper shadow-[8px_8px_0_var(--color-ink)] sm:grid-cols-4">
             {[
-              { big: "5", small: "motores de IA", jp: "エンジン", verm: false },
-              { big: "M/S", small: "atalhos de revisão", jp: "時短", verm: true },
+              { big: "6", small: "motores de IA", jp: "エンジン", verm: false },
+              { big: "100+", small: "págs · modo ULTRA", jp: "雷", verm: true },
               { big: ".DOCX", small: "exportação editorial", jp: "出力", verm: false },
               { big: "100%", small: "open source · MIT", jp: "無料", verm: false },
             ].map((s, i) => (
