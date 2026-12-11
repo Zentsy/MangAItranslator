@@ -16,13 +16,13 @@ export function Changelog() {
                 Novidades da
               </h2>
               <p className="otl-verm mt-2 font-display text-8xl leading-none md:text-9xl">
-                v0.4.2
+                v0.4.5
               </p>
               <p className="mt-7 max-w-sm leading-relaxed text-ink/75">
-                Hotfixes de estabilidade e segurança: ajuste de zoom da prancheta para páginas e spreads, proteção anti-inglês no Gemini, 38 alertas do Dependabot zerados e launcher Windows sem CMD.
+                Modo ULTRA de tradução em lote para 100+ páginas e Webtoons longos, integração Sign in with ChatGPT (OAuth · Beta), banco SQLite WAL para escritas paralelas e segurança blindada.
               </p>
               <a
-                href={LINKS.v042}
+                href={LINKS.v045}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-7 inline-block border-[3px] border-ink px-5 py-3 font-display text-base tracking-wide text-ink transition-all duration-200 hover:bg-ink hover:text-paper"

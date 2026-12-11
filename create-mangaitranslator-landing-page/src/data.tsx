@@ -14,7 +14,8 @@ export const LINKS = {
   repo: "https://github.com/Zentsy/MangAItranslator",
   latest: "https://github.com/Zentsy/MangAItranslator/releases/latest",
   downloadDirect:
-    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.4.2/MangAI.Translator_0.4.2_x64-setup.exe",
+    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.4.5/MangAI.Translator_0.4.5_x64-setup.exe",
+  v045: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5",
   v042: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.2",
   v041: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.1",
   v040: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.0",
@@ -31,13 +32,13 @@ export type DownloadInfo = {
 
 export const DownloadContext = createContext<DownloadInfo>({
   downloadUrl: LINKS.downloadDirect,
-  version: "v0.4.2",
+  version: "v0.4.5",
 });
 
 export function DownloadProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<DownloadInfo>({
     downloadUrl: LINKS.downloadDirect,
-    version: "v0.4.2",
+    version: "v0.4.5",
   });
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
         if (exe?.browser_download_url) {
           setInfo({
             downloadUrl: exe.browser_download_url,
-            version: data.tag_name || "v0.4.2",
+            version: data.tag_name || "v0.4.5",
           });
         }
       })
@@ -94,8 +95,8 @@ export const SHOTS: Shot[] = [
   {
     src: SHOT("batch.png"),
     file: "batch.png",
-    caption: "fila de tradução em lote",
-    jp: "一括",
+    caption: "modo ULTRA (100+ págs & webtoons)",
+    jp: "雷",
   },
   {
     src: SHOT("glossario.png"),
@@ -112,7 +113,7 @@ export const SHOTS: Shot[] = [
   {
     src: SHOT("configs.png"),
     file: "configs.png",
-    caption: "motores & modelos v0.4.2",
+    caption: "motores & modelos",
     jp: "設定",
   },
   {
@@ -141,10 +142,10 @@ export const FEATURES: Feature[] = [
   },
   {
     n: "02",
-    title: "Fila em lote assíncrona",
-    desc: "Enfileire múltiplas páginas e acompanhe o progresso em tempo real direto no cabeçalho do editor — enquanto revisa.",
+    title: "Modo ULTRA (100+ páginas)",
+    desc: "Enfileire capítulos inteiros ou Webtoons longos com controle adaptativo de cota (429), fatiamento automático, pausa/retomada e reprocessamento de falhas — enquanto revisa.",
     Icon: IconQueue,
-    tags: ["batch queue", "tempo real"],
+    tags: ["modo ultra", "100+ págs", "webtoons"],
   },
   {
     n: "03",
@@ -238,6 +239,7 @@ export const STEPS: Step[] = [
 
 export const MODELS = [
   "Gemini 4 Hydrogen",
+  "ChatGPT (Plano OAuth · Beta)",
   "Gemini 4 Argon",
   "Gemini 3.8 Flash",
   "Claude Fable 5.2",
@@ -248,6 +250,18 @@ export const MODELS = [
 ];
 
 export const CHANGELOG = [
+  {
+    title: "Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons)",
+    desc: "Escolha Não Traduzidas, Todas, Intervalo personalizado ou Próximas N com perfis Seguro/Rápido/ULTRA, controle adaptativo AIMD para 429, auto-fatiamento de Webtoons longos, Pausar/Retomar/Cancelar e Reprocessar Falhas.",
+  },
+  {
+    title: "Entrar com ChatGPT (OAuth 2.0 · Beta)",
+    desc: "Assinantes ChatGPT Plus, Pro, Go e Business podem conectar sua própria conta direto no app sem precisar criar API Key separada, com cofre criptografado AES-256-GCM e catálogo dinâmico de modelos.",
+  },
+  {
+    title: "Pool SQLite WAL & Blindagem de Segurança",
+    desc: "Escrita concorrente sem travamentos (WAL + BEGIN IMMEDIATE), carregamento instantâneo de capítulos extensos e dependências atualizadas com zero vulnerabilidades conhecidas.",
+  },
   {
     title: "Ajuste de Zoom Inteligente na Prancheta",
     desc: "Páginas verticais e spreads duplos agora se ajustam por completo na tela em 100% (e no botão Reset), com alinhamento perfeito das caixas de balões e suporte a tiras longas.",
@@ -304,6 +318,7 @@ export const ROADMAP = [
     jp: "次の改善",
     tone: "ink" as const,
     items: [
+      "App Android Oficial — traduza e revise mangás direto no celular",
       "Typesetter Helper Visual com fontes de mangá embutidas",
       "Dicionário interativo de Onomatopeias e SFX japonesas (擬音語・擬態語)",
       "Pacote de Projeto .mangai para intercâmbio entre equipes de scanlation",
@@ -328,7 +343,7 @@ export const ROADMAP = [
     items: [
       "Limpeza inteligente de balões e redraw automático assistido",
       "Importação e exportação de glossários em CSV/JSON",
-      "Modo leitor mobile para revisão remota · abra uma issue no GitHub",
+      "Personalização tipográfica no editor · abra uma issue no GitHub",
     ],
   },
 ];
