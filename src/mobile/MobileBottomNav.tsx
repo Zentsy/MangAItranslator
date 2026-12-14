@@ -1,5 +1,6 @@
 import React from "react";
-import { FileImage, LayoutGrid, Library, Settings } from "lucide-react";
+import { motion } from "framer-motion";
+import { BookOpen, Home, Library, Settings } from "lucide-react";
 
 export type MobileView = "dashboard" | "library" | "editor" | "settings";
 
@@ -12,11 +13,11 @@ interface MobileBottomNavProps {
 const NAV_ITEMS: Array<{
   id: MobileView;
   label: string;
-  icon: typeof LayoutGrid;
+  icon: typeof Home;
 }> = [
-  { id: "dashboard", label: "Início", icon: LayoutGrid },
+  { id: "dashboard", label: "Início", icon: Home },
   { id: "library", label: "Acervo", icon: Library },
-  { id: "editor", label: "Editor", icon: FileImage },
+  { id: "editor", label: "Editor", icon: BookOpen },
   { id: "settings", label: "Ajustes", icon: Settings },
 ];
 
@@ -28,44 +29,50 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Navegação mobile"
-      className="relative z-30 shrink-0 border-t border-app-border bg-app-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom,0px)]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
     >
-      <div className="grid h-16 grid-cols-4 items-center px-1.5">
+      <div className="pointer-events-auto grid w-full max-w-[380px] grid-cols-4 items-center gap-1 rounded-full border border-app-border/75 bg-app-surface/92 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.42)] backdrop-blur-xl">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isDisabled = item.id === "editor" && !hasActiveProject;
           const isActive = activeView === item.id;
 
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
               disabled={isDisabled}
+              whileTap={isDisabled ? undefined : { scale: 0.92 }}
               onClick={() => {
                 if (!isDisabled) {
                   onSelectView(item.id);
                 }
               }}
               aria-current={isActive ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors ${
+              className={`relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${
                 isDisabled
-                  ? "cursor-not-allowed opacity-35 text-app-text-secondary"
+                  ? "cursor-not-allowed opacity-30 text-app-text-secondary"
                   : isActive
-                    ? "text-app-accent"
-                    : "text-app-text-secondary active:bg-app-bg/50"
+                    ? "text-white"
+                    : "text-app-text-secondary"
               }`}
             >
-              <div
-                className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
-                  isActive ? "bg-app-accent/15 text-app-accent" : ""
-                }`}
-              >
-                <Icon size={18} strokeWidth={isActive ? 2.4 : 1.9} />
-              </div>
-              <span className="text-[11px] font-semibold tracking-tight leading-none">
+              {isActive && (
+                <motion.span
+                  layoutId="mobile-nav-pill"
+                  transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                  className="absolute inset-0 rounded-full bg-app-accent shadow-[0_6px_16px_rgb(var(--app-accent)/0.38)]"
+                />
+              )}
+              <Icon
+                size={18}
+                strokeWidth={isActive ? 2.4 : 1.9}
+                className="relative z-10"
+              />
+              <span className="relative z-10 text-[10px] font-bold tracking-tight leading-none">
                 {item.label}
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>

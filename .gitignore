@@ -52,3 +52,6 @@ testes.txt
 testes/
 testes.md
 
+# Local build deliverables (APKs / installers)
+RELEASE/
+

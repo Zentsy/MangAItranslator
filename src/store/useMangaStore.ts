@@ -10,7 +10,7 @@ import {
 } from "@/config/openAiCompatibleProviders";
 import { dbService, GlossaryTerm } from "@/services/dbService";
 import { queueSecretSave } from "@/services/secretsService";
-import type { BatchPageStatus } from "@/types/batch";
+import type { BatchMode, BatchPageStatus } from "@/types/batch";
 import {
   INITIAL_CHATGPT_SESSION,
   type ChatGptModelOption,
@@ -67,6 +67,30 @@ export const DEFAULT_TRANSLATION_PROFILE: TranslationProfile = {
   customDirectives: "",
 };
 
+export interface BatchPreferences {
+  scopeKind: "untranslated" | "all" | "range" | "nextN";
+  mode: BatchMode | null;
+  nextNCount: number;
+  rangeStart: number;
+  rangeEnd: number;
+  overwriteCompleted: boolean;
+  useSecondPass: boolean | null;
+  useThinking: boolean | null;
+  sliceWebtoons: boolean;
+}
+
+export const DEFAULT_BATCH_PREFERENCES: BatchPreferences = {
+  scopeKind: "untranslated",
+  mode: null,
+  nextNCount: 10,
+  rangeStart: 1,
+  rangeEnd: 0,
+  overwriteCompleted: false,
+  useSecondPass: null,
+  useThinking: null,
+  sliceWebtoons: true,
+};
+
 export interface BoundingBox {
   x: number;      // 0-100% da largura da página
   y: number;      // 0-100% da altura da página
@@ -113,6 +137,7 @@ interface MangaStore {
   hasFinishedOnboarding: boolean;
   hasSeenChatGptWelcome: boolean;
   batchPaidTierOverride: boolean;
+  batchPreferences: BatchPreferences;
   theme: AppTheme;
   glossary: GlossaryTerm[];
   processingQueue: string[];
@@ -143,6 +168,7 @@ interface MangaStore {
   setHasFinishedOnboarding: (value: boolean) => void;
   setHasSeenChatGptWelcome: (value: boolean) => void;
   setBatchPaidTierOverride: (value: boolean) => void;
+  setBatchPreferences: (updates: Partial<BatchPreferences>) => void;
   setChatGptSession: (session: ChatGptSessionState) => void;
   setChatGptProfiles: (profiles: ChatGptProfileSummary[]) => void;
   setChatGptModels: (models: ChatGptModelOption[]) => void;
@@ -206,6 +232,7 @@ export const useMangaStore = create<MangaStore>()(
       hasFinishedOnboarding: false,
       hasSeenChatGptWelcome: false,
       batchPaidTierOverride: false,
+      batchPreferences: DEFAULT_BATCH_PREFERENCES,
       theme: "dark-organic",
       glossary: [],
       processingQueue: [],
@@ -256,6 +283,14 @@ export const useMangaStore = create<MangaStore>()(
       setHasFinishedOnboarding: (hasFinishedOnboarding) => set({ hasFinishedOnboarding }),
       setHasSeenChatGptWelcome: (hasSeenChatGptWelcome) => set({ hasSeenChatGptWelcome }),
       setBatchPaidTierOverride: (batchPaidTierOverride) => set({ batchPaidTierOverride }),
+      setBatchPreferences: (updates) =>
+        set((state) => ({
+          batchPreferences: {
+            ...DEFAULT_BATCH_PREFERENCES,
+            ...state.batchPreferences,
+            ...updates,
+          },
+        })),
       setChatGptSession: (chatGptSession) => set({ chatGptSession }),
       setChatGptProfiles: (chatGptProfiles) => set({ chatGptProfiles }),
       setChatGptModels: (chatGptModels) => set({ chatGptModels }),
@@ -554,6 +589,7 @@ export const useMangaStore = create<MangaStore>()(
           hasFinishedOnboarding: false,
           hasSeenChatGptWelcome: false,
           batchPaidTierOverride: false,
+          batchPreferences: DEFAULT_BATCH_PREFERENCES,
           theme: "dark-organic",
           glossary: [],
           processingQueue: [],
@@ -583,6 +619,7 @@ export const useMangaStore = create<MangaStore>()(
         hasFinishedOnboarding: state.hasFinishedOnboarding,
         hasSeenChatGptWelcome: state.hasSeenChatGptWelcome,
         batchPaidTierOverride: state.batchPaidTierOverride,
+        batchPreferences: state.batchPreferences,
         theme: state.theme,
         translationProfile: state.translationProfile,
       }),

@@ -1,15 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  TransformComponent,
+  TransformWrapper,
+  type ReactZoomPanPinchRef,
+} from "react-zoom-pan-pinch";
 import {
   AlertTriangle,
   Book,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Circle,
   Download,
   ExternalLink,
   Loader2,
+  MoreHorizontal,
   Settings,
   Sliders,
   Sparkles,
@@ -93,6 +97,19 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
 
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationStatus, setTranslationStatus] = useState("Preparando...");
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const [pageDirection, setPageDirection] = useState<1 | -1>(1);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const zoomScaleRef = useRef(1);
+  const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
+  const touchSwipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    lockedAxis: "x" | "y" | null;
+    multiTouch: boolean;
+  } | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showGlossaryModal, setShowGlossaryModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -118,6 +135,96 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
     onBatchActiveChange?.(batch.isBatchActive);
   }, [batch.isBatchActive, onBatchActiveChange]);
 
+  useEffect(() => {
+    zoomScaleRef.current = 1;
+    setIsZoomed(false);
+    setSwipeOffsetX(0);
+    setIsMenuOpen(false);
+    touchSwipeRef.current = null;
+  }, [currentPage?.id]);
+
+  const handleGoNextPage = () => {
+    if (isLastPage) return;
+    setPageDirection(1);
+    nextPage();
+  };
+
+  const handleGoPrevPage = () => {
+    if (currentPageIndex <= 0) return;
+    setPageDirection(-1);
+    prevPage();
+  };
+
+  const handleCanvasTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (zoomScaleRef.current > 1.03 || event.touches.length !== 1) {
+      touchSwipeRef.current = null;
+      setSwipeOffsetX(0);
+      return;
+    }
+    const touch = event.touches[0];
+    touchSwipeRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      lockedAxis: null,
+      multiTouch: false,
+    };
+  };
+
+  const handleCanvasTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    const gesture = touchSwipeRef.current;
+    if (!gesture || zoomScaleRef.current > 1.03) return;
+    if (event.touches.length > 1) {
+      gesture.multiTouch = true;
+      setSwipeOffsetX(0);
+      return;
+    }
+
+    const touch = event.touches[0];
+    const dx = touch.clientX - gesture.startX;
+    const dy = touch.clientY - gesture.startY;
+
+    if (!gesture.lockedAxis) {
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+        gesture.lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      }
+    }
+
+    if (gesture.lockedAxis === "x") {
+      const atBoundary =
+        (dx < 0 && isLastPage) || (dx > 0 && currentPageIndex <= 0);
+      const damped = atBoundary ? dx * 0.24 : Math.max(-140, Math.min(140, dx * 0.72));
+      setSwipeOffsetX(damped);
+    }
+  };
+
+  const handleCanvasTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const gesture = touchSwipeRef.current;
+    touchSwipeRef.current = null;
+    if (
+      !gesture ||
+      gesture.multiTouch ||
+      zoomScaleRef.current > 1.03 ||
+      gesture.lockedAxis !== "x"
+    ) {
+      setSwipeOffsetX(0);
+      return;
+    }
+
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - gesture.startX;
+    const elapsed = Math.max(1, Date.now() - gesture.startTime);
+    const velocity = dx / elapsed;
+
+    setSwipeOffsetX(0);
+
+    if ((dx <= -52 || (velocity <= -0.35 && dx <= -24)) && !isLastPage) {
+      handleGoNextPage();
+    } else if ((dx >= 52 || (velocity >= 0.35 && dx >= 24)) && currentPageIndex > 0) {
+      handleGoPrevPage();
+    }
+  };
+
   if (!currentPage) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
@@ -127,9 +234,9 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-xl bg-app-accent px-4 py-2 text-xs font-bold text-white"
+          className="rounded-full bg-app-accent px-5 py-2 text-xs font-bold text-white"
         >
-          Voltar para Biblioteca
+          Voltar para o Acervo
         </button>
       </div>
     );
@@ -413,147 +520,281 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
 
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-app-bg">
-      {/* Compact Top Bar */}
-      <header className="shrink-0 space-y-1.5 border-b border-app-border bg-app-surface/95 px-2.5 py-2 backdrop-blur-md z-20">
-        {/* Row 1: Back, Page X/N, Prev/Next, Status, AI DRAFT */}
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex min-w-0 items-center gap-1">
+      {/* Single Sleek Top Bar */}
+      <header className="relative z-30 flex shrink-0 items-center justify-between gap-1.5 border-b border-app-border/70 bg-app-surface/92 px-3 py-2.5 backdrop-blur-xl">
+        {/* Left: Back + Compact Status & Page Pill */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            onClick={handleBackRequest}
+            aria-label="Voltar"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-app-border/75 bg-app-bg text-app-text-primary"
+          >
+            <ChevronLeft size={16} />
+          </motion.button>
+
+          <div className="flex h-8 items-center rounded-full border border-app-border/75 bg-app-bg px-1">
             <button
               type="button"
-              onClick={handleBackRequest}
-              aria-label="Voltar"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-app-border bg-app-bg text-app-text-primary active:border-app-accent"
+              onClick={handleGoPrevPage}
+              disabled={currentPageIndex === 0}
+              aria-label="Página anterior"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-app-text-secondary disabled:opacity-25"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={13} />
             </button>
 
-            <div className="flex items-center rounded-lg border border-app-border bg-app-bg">
-              <button
-                type="button"
-                onClick={prevPage}
-                disabled={currentPageIndex === 0}
-                aria-label="Página anterior"
-                className="flex h-8 w-7 items-center justify-center text-app-text-primary disabled:opacity-30"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="px-1 font-mono text-[11px] font-bold text-app-text-primary">
-                {currentPageIndex + 1}/{pages.length}
-              </span>
-              <button
-                type="button"
-                onClick={nextPage}
-                disabled={isLastPage}
-                aria-label="Próxima página"
-                className="flex h-8 w-7 items-center justify-center text-app-text-primary disabled:opacity-30"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.92 }}
               onClick={togglePageStatus}
               title={isCompleted ? "Marcar como pendente" : "Marcar como concluída"}
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold ${
-                isCompleted
-                  ? "border-app-success/50 bg-app-success/15 text-app-success"
-                  : "border-app-border bg-app-bg text-app-text-secondary"
-              }`}
+              className="flex items-center gap-1.5 px-1.5"
             >
-              {isCompleted ? <CheckCircle2 size={13} /> : <Circle size={13} />}
-              <span>{isCompleted ? "OK" : "Pend."}</span>
+              <span
+                className={`h-2 w-2 rounded-full transition-colors ${
+                  isCompleted ? "bg-app-success" : "bg-app-accent"
+                }`}
+              />
+              <span className="font-mono text-xs font-bold text-app-text-primary">
+                {currentPageIndex + 1}/{pages.length}
+              </span>
+            </motion.button>
+
+            <button
+              type="button"
+              onClick={handleGoNextPage}
+              disabled={isLastPage}
+              aria-label="Próxima página"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-app-text-secondary disabled:opacity-25"
+            >
+              <ChevronRight size={13} />
             </button>
           </div>
+        </div>
 
-          <button
+        {/* Right: AI Draft + ULTRA + Overflow Menu */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.93 }}
             onClick={() => void handleTranslate()}
             disabled={isTranslating}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-app-accent px-2.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-app-accent px-3 text-[11px] font-bold text-white shadow-[0_4px_12px_rgb(var(--app-accent)/0.34)] disabled:opacity-50"
           >
             {isTranslating ? (
               <Loader2 size={13} className="animate-spin" />
             ) : (
               <Sparkles size={13} />
             )}
-            <span>AI DRAFT</span>
-          </button>
-        </div>
+            <span>AI Draft</span>
+          </motion.button>
 
-        {/* Row 2: ULTRA, Glossário, Perfil, Exportar */}
-        <div className="grid grid-cols-4 gap-1.5">
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.92 }}
             onClick={() => setShowBatchPreflightModal(true)}
             disabled={isTranslating || batch.isBatchActive}
-            className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-app-accent/40 bg-app-accent/10 px-1.5 text-[11px] font-bold text-app-accent disabled:opacity-40"
+            aria-label="Tradução em lote ULTRA"
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-app-accent/45 bg-app-accent/12 px-2.5 text-[11px] font-bold text-app-accent disabled:opacity-40"
           >
             <Zap size={12} />
             <span>ULTRA</span>
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
-            onClick={() => setShowGlossaryModal(true)}
-            className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-app-border bg-app-bg px-1.5 text-[11px] font-semibold text-app-text-primary active:border-app-accent"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-label="Mais opções"
+            aria-expanded={isMenuOpen}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-app-border/75 bg-app-bg text-app-text-primary"
           >
-            <Book size={12} className="text-app-accent" />
-            <span>Glossário</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowProfileModal(true)}
-            className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-app-border bg-app-bg px-1.5 text-[11px] font-semibold text-app-text-primary active:border-app-accent"
-          >
-            <Sliders size={12} className="text-app-accent" />
-            <span>Perfil</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowExportModal(true)}
-            className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-app-border bg-app-bg px-1.5 text-[11px] font-semibold text-app-text-primary active:border-app-accent"
-          >
-            <Download size={12} className="text-app-accent" />
-            <span>Exportar</span>
-          </button>
+            <MoreHorizontal size={16} />
+          </motion.button>
         </div>
+
+        {/* Animated Overflow Popover Menu */}
+        <AnimatePresence>
+          {isMenuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="Fechar menu"
+                onClick={() => setIsMenuOpen(false)}
+                className="fixed inset-0 z-30 bg-black/25"
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92, y: -6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: -6 }}
+                transition={{ duration: 0.14 }}
+                className="absolute right-3 top-12 z-40 w-48 overflow-hidden rounded-2xl border border-app-border/80 bg-app-surface p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
+              >
+                {[
+                  {
+                    label: "Glossário",
+                    icon: Book,
+                    onClick: () => {
+                      setIsMenuOpen(false);
+                      setShowGlossaryModal(true);
+                    },
+                  },
+                  {
+                    label: "Perfil de Tradução",
+                    icon: Sliders,
+                    onClick: () => {
+                      setIsMenuOpen(false);
+                      setShowProfileModal(true);
+                    },
+                  },
+                  {
+                    label: "Exportar",
+                    icon: Download,
+                    onClick: () => {
+                      setIsMenuOpen(false);
+                      setShowExportModal(true);
+                    },
+                  },
+                  {
+                    label: "Ajustes de IA",
+                    icon: Settings,
+                    onClick: () => {
+                      setIsMenuOpen(false);
+                      onOpenSettings();
+                    },
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={item.onClick}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-app-text-primary active:bg-app-bg"
+                    >
+                      <Icon size={14} className="text-app-accent" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </header>
 
-      {/* Fullscreen Standard Manga Reading Canvas (Pan + Pinch Zoom ONLY) */}
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-app-bg">
-        <TransformWrapper
-          initialScale={1}
-          minScale={0.5}
-          maxScale={6}
-          centerOnInit
-          limitToBounds
-          key={currentPage.id}
-        >
-          <TransformComponent
-            wrapperStyle={{ width: "100%", height: "100%" }}
-            contentStyle={{
-              width: "100%",
-              height: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+      {/* Fullscreen Manga Reading Canvas (Swipe to flip + Free Pinch/Zoom/Pan) */}
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden bg-app-bg touch-pan-y"
+        onTouchStart={handleCanvasTouchStart}
+        onTouchMove={handleCanvasTouchMove}
+        onTouchEnd={handleCanvasTouchEnd}
+        onTouchCancel={() => {
+          touchSwipeRef.current = null;
+          setSwipeOffsetX(0);
+        }}
+      >
+        <AnimatePresence mode="popLayout" initial={false} custom={pageDirection}>
+          <motion.div
+            key={currentPage.id}
+            custom={pageDirection}
+            initial={{ opacity: 0.35, x: pageDirection * 36 }}
+            animate={{ opacity: 1, x: swipeOffsetX }}
+            exit={{ opacity: 0.25, x: pageDirection * -36 }}
+            transition={
+              swipeOffsetX !== 0
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 380, damping: 34, mass: 0.8 }
+            }
+            className="h-full w-full"
           >
-            {currentPage.url ? (
-              <img
-                src={currentPage.url}
-                alt={currentPage.name}
-                draggable={false}
-                className="max-h-full max-w-full select-none object-contain"
-              />
-            ) : (
-              <NanquimLoading compact text="Carregando página..." />
-            )}
-          </TransformComponent>
-        </TransformWrapper>
+            <TransformWrapper
+              ref={transformRef}
+              initialScale={1}
+              minScale={1}
+              maxScale={6}
+              centerOnInit
+              centerZoomedOut
+              limitToBounds={false}
+              alignmentAnimation={{ disabled: true }}
+              doubleClick={{ mode: "toggle", step: 1.5 }}
+              panning={{ disabled: !isZoomed }}
+              onTransformed={(_ref, state) => {
+                zoomScaleRef.current = state.scale;
+              }}
+              onZoomStop={() => {
+                const zoomedNow = zoomScaleRef.current > 1.03;
+                setIsZoomed((prev) => (prev === zoomedNow ? prev : zoomedNow));
+              }}
+              onPinchingStop={() => {
+                const zoomedNow = zoomScaleRef.current > 1.03;
+                setIsZoomed((prev) => (prev === zoomedNow ? prev : zoomedNow));
+              }}
+            >
+              <TransformComponent
+                wrapperStyle={{ width: "100%", height: "100%" }}
+                contentStyle={{
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {currentPage.url ? (
+                  <img
+                    src={currentPage.url}
+                    alt={currentPage.name}
+                    draggable={false}
+                    className="max-h-full max-w-full select-none object-contain"
+                  />
+                ) : (
+                  <NanquimLoading compact text="Carregando página..." />
+                )}
+              </TransformComponent>
+            </TransformWrapper>
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Floating Reset Zoom Pill when zoomed in */}
+        <AnimatePresence>
+          {isZoomed && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.85, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.85, y: 8 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => {
+                transformRef.current?.resetTransform(180);
+                zoomScaleRef.current = 1;
+                setIsZoomed(false);
+              }}
+              className="absolute bottom-3 right-3 z-20 rounded-full border border-app-accent/60 bg-app-surface/90 px-3 py-1.5 text-[11px] font-bold text-app-accent shadow-lg backdrop-blur-md active:scale-95"
+            >
+              1× Ajustar
+            </motion.button>
+          )}
+        </AnimatePresence>
+
+        {/* Live Swipe Edge Hint */}
+        {Math.abs(swipeOffsetX) > 22 && (
+          <div
+            className={`pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 rounded-full border border-app-border bg-app-surface/90 px-3 py-1.5 text-[11px] font-bold text-app-text-primary shadow-md backdrop-blur-sm ${
+              swipeOffsetX < 0 ? "right-3" : "left-3"
+            }`}
+          >
+            {swipeOffsetX < 0
+              ? isLastPage
+                ? "Última página"
+                : `Pág. ${currentPageIndex + 2} →`
+              : currentPageIndex <= 0
+                ? "Primeira página"
+                : `← Pág. ${currentPageIndex}`}
+          </div>
+        )}
 
         {/* Active Single-Page Translation Overlay */}
         {isTranslating && (
@@ -575,7 +816,7 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
         onOpenUltra={() => setShowBatchPreflightModal(true)}
       />
 
-      {/* Batch Progress Drawer positioned cleanly above MobileBottomNav & MobileBlocksSheet */}
+      {/* Batch Progress Drawer positioned cleanly above MobileBlocksSheet */}
       <BatchProgressDrawer
         snapshot={batch.snapshot}
         onPause={batch.pauseBatch}

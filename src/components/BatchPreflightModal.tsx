@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +26,7 @@ import type {
   OpenAiCompatibleProviderId,
   OpenRouterModelMode,
 } from "@/config/openAiCompatibleProviders";
-import type { TranslationEngine } from "@/store/useMangaStore";
+import { useMangaStore, type TranslationEngine } from "@/store/useMangaStore";
 import type { BatchMode, BatchSelectionScope } from "@/types/batch";
 import {
   estimateBatchRun,
@@ -226,40 +226,38 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
     return false;
   }, [engine, openAiProvider, openRouterModelMode, modelId]);
 
-  const [scopeKind, setScopeKind] = useState<ScopeKind>("untranslated");
-  const [rangeStart, setRangeStart] = useState<number>(1);
-  const [rangeEnd, setRangeEnd] = useState<number>(Math.max(1, totalPages));
-  const [nextNCount, setNextNCount] = useState<number>(10);
-  const [mode, setMode] = useState<BatchMode>("safe");
-  const [overwriteCompleted, setOverwriteCompleted] = useState<boolean>(false);
-  const [useSecondPass, setUseSecondPass] = useState<boolean>(aiSecondPassEnabled);
-  const [useThinking, setUseThinking] = useState<boolean>(aiThinkingEnabled);
-  const [sliceWebtoons, setSliceWebtoons] = useState<boolean>(true);
+  const batchPreferences = useMangaStore((state) => state.batchPreferences);
+  const setBatchPreferences = useMangaStore((state) => state.setBatchPreferences);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
+  const scopeKind: ScopeKind = batchPreferences.scopeKind;
+  const maxPage = Math.max(1, totalPages);
+  const rangeStart = Math.max(1, Math.min(maxPage, batchPreferences.rangeStart || 1));
+  const rawRangeEnd = batchPreferences.rangeEnd > 0 ? batchPreferences.rangeEnd : maxPage;
+  const rangeEnd = Math.max(rangeStart, Math.min(maxPage, rawRangeEnd));
+  const nextNCount = Math.max(1, batchPreferences.nextNCount || 10);
+  const mode: BatchMode =
+    batchPreferences.mode ?? (profile.defaultConcurrency >= 2 ? "fast" : "safe");
+  const overwriteCompleted = batchPreferences.overwriteCompleted;
+  const useSecondPass = batchPreferences.useSecondPass ?? aiSecondPassEnabled;
+  const useThinking = batchPreferences.useThinking ?? aiThinkingEnabled;
+  const sliceWebtoons = batchPreferences.sliceWebtoons;
 
-    const defaultScope: ScopeKind = untranslatedCount > 0 ? "untranslated" : "all";
-    setScopeKind(defaultScope);
-    setOverwriteCompleted(untranslatedCount === 0);
-    setRangeStart(Math.min(Math.max(1, currentPageIndex + 1), Math.max(1, totalPages)));
-    setRangeEnd(Math.max(1, totalPages));
-    setNextNCount(10);
-    setUseSecondPass(aiSecondPassEnabled);
-    setUseThinking(aiThinkingEnabled);
-    setSliceWebtoons(true);
-    setMode(profile.defaultConcurrency >= 2 ? "fast" : "safe");
-  }, [
-    open,
-    untranslatedCount,
-    totalPages,
-    currentPageIndex,
-    aiSecondPassEnabled,
-    aiThinkingEnabled,
-    profile.defaultConcurrency,
-  ]);
+  const setScopeKind = (value: ScopeKind) => setBatchPreferences({ scopeKind: value });
+  const setRangeStart = (value: number) =>
+    setBatchPreferences({ rangeStart: Math.max(1, value || 1) });
+  const setRangeEnd = (value: number) =>
+    setBatchPreferences({ rangeEnd: Math.max(1, value || 1) });
+  const setNextNCount = (value: number) =>
+    setBatchPreferences({ nextNCount: Math.max(1, value || 1) });
+  const setMode = (value: BatchMode) => setBatchPreferences({ mode: value });
+  const setOverwriteCompleted = (value: boolean) =>
+    setBatchPreferences({ overwriteCompleted: value });
+  const setUseSecondPass = (value: boolean) =>
+    setBatchPreferences({ useSecondPass: value });
+  const setUseThinking = (value: boolean) =>
+    setBatchPreferences({ useThinking: value });
+  const setSliceWebtoons = (value: boolean) =>
+    setBatchPreferences({ sliceWebtoons: value });
 
   const scope: BatchSelectionScope = useMemo(() => {
     switch (scopeKind) {

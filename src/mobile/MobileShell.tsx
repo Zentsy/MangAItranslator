@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import MobileBottomNav, { type MobileView } from "@/mobile/MobileBottomNav";
 import MobileDashboard from "@/mobile/MobileDashboard";
 import MobileLibrary from "@/mobile/MobileLibrary";
@@ -79,70 +80,92 @@ const MobileShell: React.FC<MobileShellProps> = ({
   };
 
   return (
-    <div className="mobile-shell flex h-[100dvh] w-full flex-col overflow-hidden bg-app-bg text-app-text-primary">
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {currentView === "dashboard" && (
-          <MobileDashboard
-            isAndroid={isAndroid}
-            recentProjects={recentProjects}
-            isCheckingUpdates={updater.isChecking}
-            hasAvailableUpdate={Boolean(updater.availableUpdate)}
-            availableUpdateVersion={updater.availableUpdate?.version}
-            onCheckUpdates={() => void onManualUpdateCheck()}
-            onOpenProject={onOpenProject}
-            onOpenLibrary={() => handleSelectView("library")}
-            onOpenSettings={() => handleSelectView("settings")}
-            onCreatedAndOpenEditor={() => {
-              onRefreshProjects();
-              setCurrentView("editor");
-            }}
-          />
-        )}
+    <div className="mobile-shell relative flex h-[100dvh] w-full flex-col overflow-hidden bg-app-bg text-app-text-primary">
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={currentView}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            {currentView === "dashboard" && (
+              <MobileDashboard
+                isAndroid={isAndroid}
+                recentProjects={recentProjects}
+                isCheckingUpdates={updater.isChecking}
+                hasAvailableUpdate={Boolean(updater.availableUpdate)}
+                availableUpdateVersion={updater.availableUpdate?.version}
+                onCheckUpdates={() => void onManualUpdateCheck()}
+                onOpenProject={onOpenProject}
+                onOpenLibrary={() => handleSelectView("library")}
+                onOpenSettings={() => handleSelectView("settings")}
+                onCreatedAndOpenEditor={() => {
+                  onRefreshProjects();
+                  setCurrentView("editor");
+                }}
+              />
+            )}
 
-        {currentView === "library" && (
-          <MobileLibrary
-            onOpenProject={onOpenProject}
-            onProjectsChanged={onRefreshProjects}
-          />
-        )}
+            {currentView === "library" && (
+              <MobileLibrary
+                onOpenProject={onOpenProject}
+                onProjectsChanged={onRefreshProjects}
+              />
+            )}
 
-        {currentView === "editor" && (
-          <MobileEditor
-            onBack={() => {
-              setIsEditorBatchActive(false);
-              onRefreshProjects();
-              setCurrentView("library");
-            }}
-            onOpenSettings={() => {
-              setIsEditorBatchActive(false);
-              setCurrentView("settings");
-            }}
-            onBatchActiveChange={setIsEditorBatchActive}
-          />
-        )}
+            {currentView === "editor" && (
+              <MobileEditor
+                onBack={() => {
+                  setIsEditorBatchActive(false);
+                  onRefreshProjects();
+                  setCurrentView("library");
+                }}
+                onOpenSettings={() => {
+                  setIsEditorBatchActive(false);
+                  setCurrentView("settings");
+                }}
+                onBatchActiveChange={setIsEditorBatchActive}
+              />
+            )}
 
-        {currentView === "settings" && (
-          <MobileSettings
-            isAndroid={isAndroid}
-            appVersion={updater.appVersion}
-            availableUpdate={updater.availableUpdate}
-            isCheckingUpdates={updater.isChecking}
-            isInstallingUpdate={updater.isInstalling}
-            updateProgressPercent={updater.progressPercent}
-            updateStatusMessage={updater.statusMessage}
-            updateError={updater.lastError}
-            onCheckForUpdates={updater.checkForUpdates}
-            onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
-            onInstallUpdate={updater.installUpdate}
-          />
-        )}
+            {currentView === "settings" && (
+              <MobileSettings
+                isAndroid={isAndroid}
+                appVersion={updater.appVersion}
+                availableUpdate={updater.availableUpdate}
+                isCheckingUpdates={updater.isChecking}
+                isInstallingUpdate={updater.isInstalling}
+                updateProgressPercent={updater.progressPercent}
+                updateStatusMessage={updater.statusMessage}
+                updateError={updater.lastError}
+                onCheckForUpdates={updater.checkForUpdates}
+                onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
+                onInstallUpdate={updater.installUpdate}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
-      <MobileBottomNav
-        activeView={currentView}
-        hasActiveProject={Boolean(currentProjectId)}
-        onSelectView={handleSelectView}
-      />
+      <AnimatePresence>
+        {currentView !== "editor" && (
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <MobileBottomNav
+              activeView={currentView}
+              hasActiveProject={Boolean(currentProjectId)}
+              onSelectView={handleSelectView}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ConfirmModal
         isOpen={pendingNavView !== null}
