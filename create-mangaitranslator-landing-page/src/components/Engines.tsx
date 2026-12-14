@@ -19,8 +19,8 @@ export default function Engines() {
               </h2>
             </div>
             <p className="max-w-md leading-relaxed text-ink/70">
-              Nuvem de ponta, sua assinatura ChatGPT ou GPU local — o cofre isola chaves no keyring
-              e sessões OAuth em AES-256 direto na sua máquina.
+              Nuvem de ponta, sua assinatura ChatGPT ou GPU local — suas chaves ficam protegidas e
+              criptografadas direto no seu aparelho.
             </p>
           </div>
         </Reveal>

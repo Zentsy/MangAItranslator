@@ -16,13 +16,15 @@ export function Changelog() {
                 Novidades da
               </h2>
               <p className="otl-verm mt-2 font-display text-8xl leading-none md:text-9xl">
-                v0.4.5
+                v0.5.0
               </p>
               <p className="mt-7 max-w-sm leading-relaxed text-ink/75">
-                Modo ULTRA de tradução em lote para 100+ páginas e Webtoons longos, integração Sign in with ChatGPT (OAuth · Beta), banco SQLite WAL para escritas paralelas e segurança blindada.
+                App oficial para Android (APK), abertura de capítulos em .cbz/.zip, pacotes .mangai
+                para continuar no PC ou celular, canal de feedback direto no app e tradução em lote
+                ULTRA para 100+ páginas.
               </p>
               <a
-                href={LINKS.v045}
+                href={LINKS.latest}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-7 inline-block border-[3px] border-ink px-5 py-3 font-display text-base tracking-wide text-ink transition-all duration-200 hover:bg-ink hover:text-paper"

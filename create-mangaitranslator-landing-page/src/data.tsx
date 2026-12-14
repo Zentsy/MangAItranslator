@@ -110,7 +110,7 @@ export const SHOTS: Shot[] = [
   {
     src: SHOT("glossario.png"),
     file: "glossario.png",
-    caption: "termos persistidos em SQLite",
+    caption: "termos salvos por projeto",
     jp: "用語集",
   },
   {
@@ -170,16 +170,16 @@ export const FEATURES: Feature[] = [
   {
     n: "02",
     title: "Modo ULTRA (100+ páginas)",
-    desc: "Enfileire capítulos inteiros ou Webtoons longos com controle adaptativo de cota (429), fatiamento automático, pausa/retomada e reprocessamento de falhas — enquanto revisa.",
+    desc: "Enfileire capítulos inteiros ou Webtoons longos com ajuste automático de ritmo, fatiamento automático, pausa/retomada e reprocessamento de falhas — enquanto revisa.",
     Icon: IconQueue,
     tags: ["modo ultra", "100+ págs", "webtoons"],
   },
   {
     n: "03",
     title: "Glossário persistente",
-    desc: "Termos, nomes de personagens e golpes salvos em SQLite local por projeto e injetados nos prompts. Coerência do capítulo 1 ao 200.",
+    desc: "Termos, nomes de personagens e golpes salvos no aparelho por projeto e enviados junto para a IA. Coerência do capítulo 1 ao 200.",
     Icon: IconGlossary,
-    tags: ["sqlite", "por projeto"],
+    tags: ["salvo no aparelho", "por projeto"],
   },
   {
     n: "04",
@@ -197,10 +197,10 @@ export const FEATURES: Feature[] = [
   },
   {
     n: "06",
-    title: "Cofre de chaves & OAuth AES-256",
-    desc: "API keys isoladas no keyring nativo do sistema e sessões OAuth do ChatGPT criptografadas em AES-256-GCM. Nada de .env perdido na pasta.",
+    title: "Cofre de chaves criptografado",
+    desc: "Chaves de API e sessões do ChatGPT ficam protegidas e criptografadas no próprio aparelho. Nada de arquivo de senha solto na pasta.",
     Icon: IconVault,
-    tags: ["keyring do SO", "oauth aes-256"],
+    tags: ["cofre local", "criptografado"],
   },
   {
     n: "07",
@@ -291,15 +291,15 @@ export const CHANGELOG = [
   },
   {
     title: "Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons)",
-    desc: "Escolha Não Traduzidas, Todas, Intervalo personalizado ou Próximas N com perfis Seguro/Rápido/ULTRA, controle adaptativo AIMD para 429, auto-fatiamento de Webtoons longos, Pausar/Retomar/Cancelar e Reprocessar Falhas.",
+    desc: "Escolha Não Traduzidas, Todas, Intervalo personalizado ou Próximas N com perfis Seguro/Rápido/ULTRA, ajuste automático de ritmo, fatiamento de Webtoons longos, Pausar/Retomar/Cancelar e Reprocessar Falhas.",
   },
   {
     title: "Entrar com ChatGPT (OAuth 2.0 · Beta)",
     desc: "Assinantes ChatGPT Plus, Pro, Go e Business podem conectar sua própria conta direto no app sem precisar criar API Key separada, com cofre criptografado AES-256-GCM e catálogo dinâmico de modelos.",
   },
   {
-    title: "Pool SQLite WAL & Blindagem de Segurança",
-    desc: "Escrita concorrente sem travamentos (WAL + BEGIN IMMEDIATE), carregamento instantâneo de capítulos extensos e dependências atualizadas com zero vulnerabilidades conhecidas.",
+    title: "Salvamento Instantâneo & Estabilidade",
+    desc: "Cada página traduzida é salva na hora sem travar o app, carregamento rápido mesmo em capítulos grandes e segurança reforçada.",
   },
   {
     title: "Ajuste de Zoom Inteligente na Prancheta",
@@ -346,7 +346,7 @@ export const CHANGELOG = [
     desc: "Roteador inteligente de modelos vision gratuitos com fallback instantâneo, supressão de tokens de pensamento (<think>) e teto estendido de 4096 tokens.",
   },
   {
-    title: "Tradução em Lote & Glossário SQLite",
+    title: "Tradução em Lote & Glossário Local",
     desc: "Fila de processamento contínuo com monitor de progresso em tempo real e memória léxica persistente por projeto para coerência narrativa total.",
   },
 ];
@@ -403,13 +403,13 @@ export const TICKER: { t: string; brush?: boolean }[] = [
   { t: "和文", brush: true },
   { t: "Design Paper Light" },
   { t: "和紙", brush: true },
-  { t: "Glossário SQLite" },
+  { t: "Glossário Local" },
   { t: "用語集", brush: true },
   { t: "Memória de contexto" },
   { t: "文脈", brush: true },
   { t: "Gemini · ChatGPT · Groq · OpenRouter" },
   { t: "Export .txt / .docx" },
   { t: "出力", brush: true },
-  { t: "Keyring + AES-256" },
+  { t: "Cofre Criptografado" },
   { t: "Open source · MIT" },
 ];
