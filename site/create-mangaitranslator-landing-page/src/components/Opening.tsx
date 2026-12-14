@@ -47,7 +47,7 @@ export function Ticker({
 }
 
 export default function Opening() {
-  const { downloadUrl, version } = useDownloadInfo();
+  const { downloadUrl, androidDownloadUrl, version } = useDownloadInfo();
   const prm = usePRM();
   const [par, setPar] = useState({ x: 0, y: 0 });
 
@@ -89,8 +89,8 @@ export default function Opening() {
             <div className="flex flex-wrap items-center gap-2 font-pixel text-xs">
               <span className="bg-verm px-2 py-1 text-paper">RELEASE {version}</span>
               <span className="border-2 border-ink px-2 py-1">WINDOWS x64</span>
+              <span className="border-2 border-ink bg-ink px-2 py-1 text-paper">ANDROID APK</span>
               <span className="border-2 border-ink px-2 py-1">LICENÇA MIT</span>
-              <span className="border-2 border-ink px-2 py-1">TAURI · RUST · REACT</span>
             </div>
           </Reveal>
 
@@ -132,7 +132,8 @@ export default function Opening() {
             <p className="mt-8 max-w-xl text-lg leading-relaxed text-ink/80">
               Importe o capítulo, gere o rascunho com IA, revise{" "}
               <strong className="font-bold text-ink">balão por balão</strong> e exporte o texto
-              final sem perder o contexto da página. Desktop, open source, do seu jeito.
+              final sem perder o contexto da página. Agora no{" "}
+              <strong className="font-bold text-ink">Windows e Android</strong>, open source e do seu jeito.
             </p>
           </Reveal>
 
@@ -145,7 +146,15 @@ export default function Opening() {
                 className="group flex items-center gap-3 border-[3px] border-ink bg-ink px-7 py-4 font-display text-xl tracking-wide text-paper shadow-[7px_7px_0_var(--color-verm)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[10px_10px_0_var(--color-verm)] active:translate-y-0 active:shadow-none"
               >
                 <IconWindows className="h-5 w-5 text-verm transition-colors group-hover:text-paper" />
-                BAIXAR P/ WINDOWS x64
+                WINDOWS x64
+              </a>
+              <a
+                href={androidDownloadUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 border-[3px] border-ink bg-verm px-6 py-4 font-display text-xl tracking-wide text-paper shadow-[7px_7px_0_var(--color-ink)] transition-all duration-200 hover:-translate-y-1 active:translate-y-0 active:shadow-none"
+              >
+                ANDROID APK
               </a>
               <a
                 href={LINKS.repo}

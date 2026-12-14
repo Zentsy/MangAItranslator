@@ -86,10 +86,11 @@ No OpenRouter, a qualidade depende do modelo gratuito disponível no momento. O 
 
 ## 📱 Novidades da Versão 0.5.0
 
-- **App Android Oficial (`arm64-v8a`)**: suporte nativo ao Android com interface mobile dedicada pensada para uso com uma mão — barra de navegação inferior, Editor em tela cheia com *Bottom Sheet* deslizável para os blocos, botões táteis para **Mesclar**, **Inverter** e **Modo ULTRA**, tema principal escuro (*Kissa Noturno*) e tema claro.
-- **Importação de `.CBZ` / `.ZIP` & Pacote Autocontido `.mangai`**: descompactação nativa em Rust para capítulos `.cbz`/`.zip` com ordenação natural de páginas e proteção contra Zip-Slip, além do formato `.mangai` (ZIP autocontido com imagens, `manifest.json`, blocos traduzidos e glossário) para levar projetos entre PC e celular em um único arquivo.
-- **Auto-Updater In-App no Android**: verificação de novas versões, download do APK com barra de progresso dentro do app e instalação direta via `FileProvider` e instalador nativo do Android.
-- **Cofre Criptografado AES-256-GCM no Android & Motores de Nuvem**: armazenamento local criptografado no sandbox do app para chaves de API e sessões OAuth do ChatGPT, mantendo visíveis apenas os provedores em nuvem no Android (`Gemini`, `ChatGPT OAuth`, `Groq` e `OpenRouter`).
+- **App Android Oficial (`arm64-v8a`)**: interface mobile dedicada nos temas **Kissa Noturno** e **Papel Claro**, guia interativo de 4 passos, barra de navegação flutuante, swipe para virar páginas, slider de página com prévia em miniatura, HUD que esconde ao tocar, zoom livre e painel deslizável para editar ou copiar falas.
+- **Importação de `.CBZ` / `.ZIP` & Pacote Autocontido `.mangai`**: abra capítulos compactados direto no app e compartilhe projetos completos (imagens, traduções e glossário) entre Windows e Android em um único arquivo.
+- **Canal de Feedback Anônimo (Windows & Android)**: envie relatos de bugs, sugestões ou elogios direto de dentro do app sem precisar criar conta ou logar no GitHub.
+- **Auto-Updater In-App no Android & Cofre Local**: checagem, download e instalação de novas versões do APK direto pelo app, com chaves e sessões criptografadas localmente.
+- **Persistência do Modo ULTRA & Perfil Compacto**: suas escolhas do lote ficam salvas entre sessões, e o Perfil de Tradução no celular ganhou layout enxuto em 3 abas.
 
 ## ⚡ Novidades da Versão 0.4.5
 
@@ -172,6 +173,13 @@ O editor é o coração do app, agora com monitor de tradução em lote em tempo
 | ![Seleção de modelos e motores](screenshots/configs.png) | ![Dashboard no tema claro](screenshots/tema%20branco%20-%20home.png) |
 | Gemini 4 Argon, Gemini 3.8 Flash, Claude Fable 5.2, GPT-6 Astra, Groq LPU e modelos locais. | Interface editorial inspirada em papel Washi cru e Nanquim tradicional. |
 
+### App Android & Canal de Feedback (v0.5.0)
+
+| Android — Início (Kissa Noturno) | Android — Ajustes & Comunidade | Feedback Direto Sem Login |
+| --- | --- | --- |
+| ![App Android tela inicial](screenshots/mobile_inicio.png) | ![App Android ajustes](screenshots/mobile_ajustes.png) | ![Canal de feedback no desktop](screenshots/feedback.png) |
+| Interface mobile atmosférica com importação de imagens, `.cbz` e `.mangai`. | Motores em nuvem, perfil compacto em 3 abas, tema claro/escuro e apoio. | Relate bugs e mande ideias direto pelo app sem precisar de conta no GitHub. |
+
 ## Fluxo rápido
 
 1. Escolha o motor de IA e o perfil de tradução desejado.
@@ -183,26 +191,22 @@ O editor é o coração do app, agora com monitor de tradução em lote em tempo
 
 ## Roadmap
 
-### Próximo Ciclo: Fase v0.5.0 (App Android Oficial & Typesetting Assistido)
+### Próximo Ciclo: v0.6.0 (Agregadores & Leitura Mobile)
 
-- **App Android Oficial**: versão mobile completa do MangAI Translator para traduzir e revisar capítulos direto no celular, com importação multi-imagem, navegação otimizada para toque e sincronia total com os recursos do desktop.
-- **Typesetter Helper Visual**: renderização prévia do texto traduzido diretamente dentro dos balões na imagem com tipografias clássicas de mangá embutidas.
-- **Dicionário de Onomatopeias (SFX)**: catálogo interativo integrado de efeitos sonoros japoneses (擬音語・擬態語) com sugestões de adaptação para quadrinhos.
-- **Pacote de Projeto `.mangai`**: exportação e importação empacotada de projetos completos (imagens, cache, SQLite e histórico) para troca rápida entre equipes de scanlation.
-- **Detecção Local de Coordenadas de Balões (WASM)**: pré-detecção de bounding boxes de balões no cliente via WebAssembly para seleção e ordenação visual imediata.
+- **Integração com Agregadores de Mangá**: buscar e abrir páginas de capítulos diretamente de agregadores compatíveis sem precisar baixar `.zip` manualmente.
+- **Modos de Leitura Mobile**: alternância entre leitura paginada horizontal e rolagem vertical contínua.
+- **Importação/Exportação de Glossários**: reaproveitar glossários entre projetos em CSV/JSON.
+
+### Ciclo Seguinte: v0.7.0 (Detecção de Balões & Redraw por IA)
+
+- **Detecção de Balões + Redraw Assistido**: identificação das áreas internas dos balões de fala e limpeza/redraw por IA para inserir o texto traduzido direto nos balões.
+- **Typesetter Visual**: pré-visualização com fontes clássicas de mangá.
 
 ### Futuro (v1.0.0)
 
 - **Code signing no Windows**: certificado de assinatura de distribuição para eliminar os avisos do Windows SmartScreen.
-- **Extensões de fonte (estilo Mihon)**: leitura de mangás direto da fonte via extensões independentes.
 - **Distribuição multiplataforma oficial**: instaladores nativos para Linux (`.deb` / `AppImage`) e macOS (`.dmg`).
 - **Tradução 100% offline embarcada**: runtime e modelos locais integrados sem depender de servidores externos.
-
-### Em pesquisa (Backlog contínuo)
-
-- Limpeza inteligente de balões e *redraw* automático assistido.
-- Importação e exportação de glossários em CSV/JSON para reutilização entre capítulos.
-- Personalização tipográfica e refinamentos de contraste no editor.
 
 ## Desenvolvimento
 
