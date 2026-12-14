@@ -6,17 +6,42 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { useIsMobileLayout } from "@/services/platformService";
 import TranslationProfilePanel from "./TranslationProfilePanel";
 
 interface TranslationProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
+  compact?: boolean;
 }
 
 export const TranslationProfileModal: React.FC<TranslationProfileModalProps> = ({
   isOpen,
   onClose,
+  compact,
 }) => {
+  const isMobileLayout = useIsMobileLayout();
+  const useCompact = compact ?? isMobileLayout;
+
+  if (useCompact) {
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-3xl border border-app-border/80 bg-app-surface p-4 text-app-text-primary shadow-2xl max-h-[86dvh] overflow-y-auto">
+          <DialogHeader className="pb-2 text-left">
+            <DialogTitle className="text-base font-bold tracking-tight text-app-text-primary">
+              Perfil de Tradução
+            </DialogTitle>
+            <DialogDescription className="text-xs text-app-text-secondary">
+              Escolha idioma, formato e estilo dos diálogos.
+            </DialogDescription>
+          </DialogHeader>
+
+          <TranslationProfilePanel compact />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="border-2 border-app-border bg-app-card text-app-text-primary shadow-ink-lg max-w-3xl p-6 max-h-[90vh] overflow-y-auto relative">

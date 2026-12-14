@@ -10,6 +10,7 @@ import NanquimLoading from "@/components/NanquimLoading";
 import StatusModal, { type StatusType } from "@/components/StatusModal";
 
 interface MobileLibraryProps {
+  isActive?: boolean;
   onOpenProject: (projectId: string) => Promise<void>;
   onProjectsChanged?: () => void;
 }
@@ -17,6 +18,7 @@ interface MobileLibraryProps {
 type FilterStatus = "all" | "in_progress" | "completed";
 
 const MobileLibrary: React.FC<MobileLibraryProps> = ({
+  isActive = true,
   onOpenProject,
   onProjectsChanged,
 }) => {
@@ -58,8 +60,10 @@ const MobileLibrary: React.FC<MobileLibraryProps> = ({
   };
 
   useEffect(() => {
-    void loadProjects();
-  }, []);
+    if (isActive) {
+      void loadProjects();
+    }
+  }, [isActive]);
 
   const inProgressCount = useMemo(
     () => projects.filter((p) => p.status !== "completed").length,

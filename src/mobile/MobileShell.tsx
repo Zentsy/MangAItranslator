@@ -6,6 +6,7 @@ import MobileDashboard from "@/mobile/MobileDashboard";
 import MobileLibrary from "@/mobile/MobileLibrary";
 import MobileEditor from "@/mobile/MobileEditor";
 import MobileSettings from "@/mobile/MobileSettings";
+import MobileOnboarding from "@/mobile/MobileOnboarding";
 import ConfirmModal from "@/components/ConfirmModal";
 import StatusModal, { type StatusType } from "@/components/StatusModal";
 import UpdateModal from "@/components/UpdateModal";
@@ -40,6 +41,8 @@ interface MobileShellProps {
   onManualUpdateCheck: () => Promise<UpdateCheckResult>;
 }
 
+const TAB_TRANSITION = { duration: 0.13, ease: [0.22, 1, 0.36, 1] as const };
+
 const MobileShell: React.FC<MobileShellProps> = ({
   isAndroid,
   currentView,
@@ -55,6 +58,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
   const { currentProjectId } = useMangaStore();
   const [isEditorBatchActive, setIsEditorBatchActive] = useState(false);
   const [pendingNavView, setPendingNavView] = useState<MobileView | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
   const [showExitHint, setShowExitHint] = useState(false);
   const lastBackPressRef = useRef(0);
   const exitHintTimerRef = useRef<number | null>(null);
@@ -75,6 +79,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
   const pendingNavRef = useRef(pendingNavView);
   const isUpdateOpenRef = useRef(isUpdateModalOpen);
   const statusOpenRef = useRef(statusModal.isOpen);
+  const showGuideRef = useRef(showGuide);
 
   useEffect(() => {
     currentViewRef.current = currentView;
@@ -97,6 +102,10 @@ const MobileShell: React.FC<MobileShellProps> = ({
   }, [statusModal.isOpen]);
 
   useEffect(() => {
+    showGuideRef.current = showGuide;
+  }, [showGuide]);
+
+  useEffect(() => {
     if (!isAndroid || !isTauriRuntime()) {
       return;
     }
@@ -105,7 +114,10 @@ const MobileShell: React.FC<MobileShellProps> = ({
     let unregister: (() => Promise<void>) | null = null;
 
     const handleAndroidBack = () => {
-      // 1. Fecha modais controlados pelo shell primeiro
+      if (showGuideRef.current) {
+        setShowGuide(false);
+        return;
+      }
       if (pendingNavRef.current !== null) {
         setPendingNavView(null);
         return;
@@ -119,7 +131,6 @@ const MobileShell: React.FC<MobileShellProps> = ({
         return;
       }
 
-      // 2. Fecha qualquer diálogo aberto (Batch, Export, Glossário, Perfil, etc.)
       const openDialog = document.querySelector('[role="dialog"]');
       if (openDialog) {
         document.dispatchEvent(
@@ -128,7 +139,6 @@ const MobileShell: React.FC<MobileShellProps> = ({
         return;
       }
 
-      // 3. Navegação interna sem matar o app
       const view = currentViewRef.current;
       if (view === "editor") {
         if (isBatchActiveRef.current) {
@@ -145,7 +155,6 @@ const MobileShell: React.FC<MobileShellProps> = ({
         return;
       }
 
-      // 4. Na tela inicial, exige duplo toque para sair
       const now = Date.now();
       if (now - lastBackPressRef.current < 2200) {
         void exit(0).catch(console.error);
@@ -203,42 +212,101 @@ const MobileShell: React.FC<MobileShellProps> = ({
 
   return (
     <div className="mobile-shell relative flex h-[100dvh] w-full flex-col overflow-hidden bg-app-bg text-app-text-primary">
+      {/* Persistent GPU-composited tab layers — zero unmount/remount stutter! */}
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={currentView}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="flex min-h-0 flex-1 flex-col overflow-hidden"
-          >
-            {currentView === "dashboard" && (
-              <MobileDashboard
-                isAndroid={isAndroid}
-                recentProjects={recentProjects}
-                isCheckingUpdates={updater.isChecking}
-                hasAvailableUpdate={Boolean(updater.availableUpdate)}
-                availableUpdateVersion={updater.availableUpdate?.version}
-                onCheckUpdates={() => void onManualUpdateCheck()}
-                onOpenProject={onOpenProject}
-                onOpenLibrary={() => handleSelectView("library")}
-                onOpenSettings={() => handleSelectView("settings")}
-                onCreatedAndOpenEditor={() => {
-                  onRefreshProjects();
-                  setCurrentView("editor");
-                }}
-              />
-            )}
+        <motion.div
+          aria-hidden={currentView !== "dashboard"}
+          animate={{
+            opacity: currentView === "dashboard" ? 1 : 0,
+            y: currentView === "dashboard" ? 0 : 4,
+          }}
+          transition={TAB_TRANSITION}
+          style={{ willChange: "transform, opacity" }}
+          className={`absolute inset-0 flex flex-col overflow-hidden ${
+            currentView === "dashboard"
+              ? "z-10 pointer-events-auto"
+              : "z-0 pointer-events-none"
+          }`}
+        >
+          <MobileDashboard
+            isAndroid={isAndroid}
+            recentProjects={recentProjects}
+            isCheckingUpdates={updater.isChecking}
+            hasAvailableUpdate={Boolean(updater.availableUpdate)}
+            availableUpdateVersion={updater.availableUpdate?.version}
+            onCheckUpdates={() => void onManualUpdateCheck()}
+            onOpenProject={onOpenProject}
+            onOpenLibrary={() => handleSelectView("library")}
+            onOpenSettings={() => handleSelectView("settings")}
+            onOpenGuide={() => setShowGuide(true)}
+            onCreatedAndOpenEditor={() => {
+              onRefreshProjects();
+              setCurrentView("editor");
+            }}
+          />
+        </motion.div>
 
-            {currentView === "library" && (
-              <MobileLibrary
-                onOpenProject={onOpenProject}
-                onProjectsChanged={onRefreshProjects}
-              />
-            )}
+        <motion.div
+          aria-hidden={currentView !== "library"}
+          animate={{
+            opacity: currentView === "library" ? 1 : 0,
+            y: currentView === "library" ? 0 : 4,
+          }}
+          transition={TAB_TRANSITION}
+          style={{ willChange: "transform, opacity" }}
+          className={`absolute inset-0 flex flex-col overflow-hidden ${
+            currentView === "library"
+              ? "z-10 pointer-events-auto"
+              : "z-0 pointer-events-none"
+          }`}
+        >
+          <MobileLibrary
+            isActive={currentView === "library"}
+            onOpenProject={onOpenProject}
+            onProjectsChanged={onRefreshProjects}
+          />
+        </motion.div>
 
-            {currentView === "editor" && (
+        <motion.div
+          aria-hidden={currentView !== "settings"}
+          animate={{
+            opacity: currentView === "settings" ? 1 : 0,
+            y: currentView === "settings" ? 0 : 4,
+          }}
+          transition={TAB_TRANSITION}
+          style={{ willChange: "transform, opacity" }}
+          className={`absolute inset-0 flex flex-col overflow-hidden ${
+            currentView === "settings"
+              ? "z-10 pointer-events-auto"
+              : "z-0 pointer-events-none"
+          }`}
+        >
+          <MobileSettings
+            isAndroid={isAndroid}
+            appVersion={updater.appVersion}
+            availableUpdate={updater.availableUpdate}
+            isCheckingUpdates={updater.isChecking}
+            isInstallingUpdate={updater.isInstalling}
+            updateProgressPercent={updater.progressPercent}
+            updateStatusMessage={updater.statusMessage}
+            updateError={updater.lastError}
+            onCheckForUpdates={updater.checkForUpdates}
+            onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
+            onInstallUpdate={updater.installUpdate}
+          />
+        </motion.div>
+
+        <AnimatePresence>
+          {currentView === "editor" && (
+            <motion.div
+              key="mobile-editor-layer"
+              initial={{ opacity: 0, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.985 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              style={{ willChange: "transform, opacity" }}
+              className="absolute inset-0 z-20 flex flex-col overflow-hidden bg-app-bg"
+            >
               <MobileEditor
                 onBack={() => {
                   setIsEditorBatchActive(false);
@@ -251,24 +319,8 @@ const MobileShell: React.FC<MobileShellProps> = ({
                 }}
                 onBatchActiveChange={setIsEditorBatchActive}
               />
-            )}
-
-            {currentView === "settings" && (
-              <MobileSettings
-                isAndroid={isAndroid}
-                appVersion={updater.appVersion}
-                availableUpdate={updater.availableUpdate}
-                isCheckingUpdates={updater.isChecking}
-                isInstallingUpdate={updater.isInstalling}
-                updateProgressPercent={updater.progressPercent}
-                updateStatusMessage={updater.statusMessage}
-                updateError={updater.lastError}
-                onCheckForUpdates={updater.checkForUpdates}
-                onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
-                onInstallUpdate={updater.installUpdate}
-              />
-            )}
-          </motion.div>
+            </motion.div>
+          )}
         </AnimatePresence>
       </main>
 
@@ -289,13 +341,14 @@ const MobileShell: React.FC<MobileShellProps> = ({
         )}
       </AnimatePresence>
 
+      {/* Floating Bottom Navigation Dock */}
       <AnimatePresence>
         {currentView !== "editor" && (
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           >
             <MobileBottomNav
               activeView={currentView}
@@ -305,6 +358,13 @@ const MobileShell: React.FC<MobileShellProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Mobile Interactive 4-Step Onboarding Guide */}
+      <MobileOnboarding
+        forceOpen={showGuide}
+        onCloseForce={() => setShowGuide(false)}
+        onGoToSettings={() => setCurrentView("settings")}
+      />
 
       <ConfirmModal
         isOpen={pendingNavView !== null}

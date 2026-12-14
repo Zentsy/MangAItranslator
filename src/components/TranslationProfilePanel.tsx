@@ -14,7 +14,12 @@ import {
   EyeOff,
   Check,
   ChevronDown,
+  ArrowRight,
+  Sparkles,
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 
 interface TranslationProfilePanelProps {
   compact?: boolean;
@@ -173,8 +178,36 @@ const QUICK_SUGGESTIONS = [
   "Evite palavras arcaicas ou floreios poéticos",
 ];
 
+const COMPACT_SOURCE_LANGUAGES: Array<{ id: SourceLanguage; label: string; short: string }> = [
+  { id: "ja", label: "Japonês", short: "JP" },
+  { id: "en", label: "Inglês", short: "EN" },
+  { id: "ko", label: "Coreano", short: "KO" },
+  { id: "zh", label: "Chinês", short: "ZH" },
+  { id: "auto", label: "Auto", short: "AUTO" },
+];
+
+const COMPACT_TARGET_LANGUAGES: Array<{ id: TargetLanguage; label: string }> = [
+  { id: "pt-BR", label: "Português" },
+  { id: "en", label: "Inglês" },
+  { id: "es", label: "Espanhol" },
+];
+
+const COMPACT_MEDIUMS: Array<{ id: TargetMedium; label: string; hint: string }> = [
+  { id: "manga", label: "Mangá", hint: "Dir → Esq · -san/-kun" },
+  { id: "manhwa", label: "Manhwa", hint: "Webtoon · Hyung/Oppa" },
+  { id: "manhua", label: "Manhua", hint: "Wuxia · Shifu/Gege" },
+  { id: "comic", label: "Comic / HQ", hint: "Ocidental · Esq → Dir" },
+];
+
+const COMPACT_TONES: Array<{ id: TranslationTone; label: string; hint: string }> = [
+  { id: "natural", label: "Natural", hint: "Fluido como scan BR" },
+  { id: "informal", label: "Informal", hint: "Gírias, tá, pra, cê" },
+  { id: "formal", label: "Formal", hint: "Polido e solene" },
+  { id: "raw", label: "Literal", hint: "Mais fiel ao original" },
+];
+
 export const TranslationProfilePanel: React.FC<TranslationProfilePanelProps> = ({
-  compact: _compact = false,
+  compact = false,
   onSaved,
 }) => {
   const {
@@ -212,6 +245,338 @@ export const TranslationProfilePanel: React.FC<TranslationProfilePanelProps> = (
     setTranslationProfile({ customDirectives: updated });
     onSaved?.();
   };
+
+  if (compact) {
+    const srcShort =
+      COMPACT_SOURCE_LANGUAGES.find((l) => l.id === (translationProfile.sourceLanguage || "ja"))
+        ?.short ?? "JP";
+    const tgtLabel =
+      COMPACT_TARGET_LANGUAGES.find((l) => l.id === (translationProfile.targetLanguage || "pt-BR"))
+        ?.label ?? "Português";
+
+    return (
+      <div className="space-y-3 text-app-text-primary">
+        <Tabs defaultValue="basic" className="w-full">
+          <TabsList>
+            <TabsTrigger value="basic">Básico</TabsTrigger>
+            <TabsTrigger value="style">Estilo</TabsTrigger>
+            <TabsTrigger value="rules">Regras</TabsTrigger>
+          </TabsList>
+
+          {/* TAB 1: BÁSICO (Idiomas + Formato + 2ª Passada) */}
+          <TabsContent value="basic" className="space-y-3.5">
+            {/* Idioma de origem */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-app-text-secondary">
+                  Idioma original
+                </span>
+                <Badge variant="default" className="font-mono">
+                  {srcShort} <ArrowRight size={10} /> {tgtLabel}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {COMPACT_SOURCE_LANGUAGES.map((item) => {
+                  const active = (translationProfile.sourceLanguage || "ja") === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTranslationProfile({ sourceLanguage: item.id });
+                        onSaved?.();
+                      }}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                        active
+                          ? "border-app-accent bg-app-accent text-white shadow-sm"
+                          : "border-app-border/75 bg-app-surface text-app-text-secondary"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Idioma de destino */}
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-app-text-secondary">
+                Traduzir para
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {COMPACT_TARGET_LANGUAGES.map((item) => {
+                  const active = (translationProfile.targetLanguage || "pt-BR") === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTranslationProfile({ targetLanguage: item.id });
+                        onSaved?.();
+                      }}
+                      className={`rounded-xl border py-2 text-xs font-semibold transition-all active:scale-95 ${
+                        active
+                          ? "border-app-accent bg-app-accent/15 text-app-text-primary"
+                          : "border-app-border/75 bg-app-surface text-app-text-secondary"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Formato */}
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-app-text-secondary">
+                Tipo de obra
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {COMPACT_MEDIUMS.map((item) => {
+                  const active = translationProfile.targetMedium === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTranslationProfile({ targetMedium: item.id });
+                        onSaved?.();
+                      }}
+                      className={`flex flex-col rounded-xl border p-2.5 text-left transition-all active:scale-95 ${
+                        active
+                          ? "border-app-accent bg-app-accent/12"
+                          : "border-app-border/75 bg-app-surface"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-app-text-primary">
+                          {item.label}
+                        </span>
+                        {active && <Check size={13} className="text-app-accent" />}
+                      </div>
+                      <span className="mt-0.5 text-[10px] text-app-text-secondary">
+                        {item.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2ª Passada limpa com Switch */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-app-border/75 bg-app-surface p-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles size={13} className="shrink-0 text-app-accent" />
+                  <span className="text-xs font-bold text-app-text-primary">
+                    2ª Passada de revisão
+                  </span>
+                  <Badge variant="muted">2× uso</Badge>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-app-text-secondary">
+                  Revisa as falas pra ficarem mais naturais.
+                </p>
+              </div>
+              <Switch
+                checked={aiSecondPassEnabled}
+                onCheckedChange={(checked) => {
+                  setAiSecondPassEnabled(checked);
+                  onSaved?.();
+                }}
+                aria-label="Ativar 2ª Passada de revisão"
+              />
+            </div>
+          </TabsContent>
+
+          {/* TAB 2: ESTILO (Tom + Honoríficos + Palavrões) */}
+          <TabsContent value="style" className="space-y-3.5">
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-app-text-secondary">
+                Tom dos diálogos
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {COMPACT_TONES.map((item) => {
+                  const active = translationProfile.tone === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTranslationProfile({ tone: item.id });
+                        onSaved?.();
+                      }}
+                      className={`flex flex-col rounded-xl border p-2.5 text-left transition-all active:scale-95 ${
+                        active
+                          ? "border-app-accent bg-app-accent/12"
+                          : "border-app-border/75 bg-app-surface"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-app-text-primary">
+                          {item.label}
+                        </span>
+                        {active && <Check size={13} className="text-app-accent" />}
+                      </div>
+                      <span className="mt-0.5 text-[10px] text-app-text-secondary">
+                        {item.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Honoríficos & Palavrões */}
+            <div className="space-y-2 rounded-2xl border border-app-border/75 bg-app-surface p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-app-text-primary">Honoríficos</div>
+                  <div className="text-[10px] text-app-text-secondary">-san, senpai, hyung</div>
+                </div>
+                <div className="grid grid-cols-2 gap-1 rounded-full border border-app-border/75 bg-app-bg p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTranslationProfile({ honorifics: "preserve" });
+                      onSaved?.();
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      translationProfile.honorifics === "preserve"
+                        ? "bg-app-accent text-white"
+                        : "text-app-text-secondary"
+                    }`}
+                  >
+                    Manter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTranslationProfile({ honorifics: "localize" });
+                      onSaved?.();
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      translationProfile.honorifics === "localize"
+                        ? "bg-app-accent text-white"
+                        : "text-app-text-secondary"
+                    }`}
+                  >
+                    Adaptar
+                  </button>
+                </div>
+              </div>
+
+              <div className="h-px bg-app-border/60" />
+
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-app-text-primary">Palavrões</div>
+                  <div className="text-[10px] text-app-text-secondary">Falas intensas e gírias</div>
+                </div>
+                <div className="grid grid-cols-2 gap-1 rounded-full border border-app-border/75 bg-app-bg p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTranslationProfile({ profanity: "uncensored" });
+                      onSaved?.();
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      translationProfile.profanity === "uncensored"
+                        ? "bg-rose-500 text-white"
+                        : "text-app-text-secondary"
+                    }`}
+                  >
+                    Liberado
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTranslationProfile({ profanity: "soft" });
+                      onSaved?.();
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      translationProfile.profanity === "soft"
+                        ? "bg-app-success text-white"
+                        : "text-app-text-secondary"
+                    }`}
+                  >
+                    Suave
+                  </button>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* TAB 3: REGRAS EXTRAS */}
+          <TabsContent value="rules" className="space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-app-text-secondary">
+                  Regras extras pra IA
+                </span>
+                <span className="font-mono text-[10px] text-app-text-secondary">
+                  {translationProfile.customDirectives?.length || 0} car.
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={translationProfile.customDirectives || ""}
+                onChange={(e) => {
+                  setTranslationProfile({ customDirectives: e.target.value });
+                  onSaved?.();
+                }}
+                placeholder="Ex: o protagonista fala 'mano' e usa 'você' em vez de 'tu'..."
+                className="w-full resize-none rounded-xl border border-app-border/80 bg-app-surface p-3 text-xs leading-relaxed text-app-text-primary outline-none placeholder:text-app-text-secondary/50 focus:border-app-accent"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_SUGGESTIONS.slice(0, 4).map((sug, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleSuggestionClick(sug)}
+                  className="rounded-full border border-app-border/75 bg-app-surface px-2.5 py-1 text-[10px] font-medium text-app-text-secondary active:border-app-accent active:text-app-accent"
+                >
+                  + {sug}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                onClick={() => setShowPromptPreview((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-app-text-secondary"
+              >
+                {showPromptPreview ? <EyeOff size={13} /> : <Eye size={13} />}
+                <span>{showPromptPreview ? "Ocultar prompt" : "Ver prompt"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  resetTranslationProfile();
+                  onSaved?.();
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500"
+              >
+                <RotateCcw size={12} />
+                <span>Restaurar padrão</span>
+              </button>
+            </div>
+
+            {showPromptPreview && (
+              <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-app-border/75 bg-app-bg p-2.5 font-mono text-[10px] leading-relaxed text-app-text-secondary">
+                {previewSystemPrompt}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 text-app-text-primary">

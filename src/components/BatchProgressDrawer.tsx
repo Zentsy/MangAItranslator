@@ -257,7 +257,7 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
         aria-label="Progresso da tradução em lote"
         className={`fixed z-40 flex items-center justify-between gap-2.5 overflow-hidden border-2 border-app-border bg-app-card px-3 py-2 text-app-text-primary shadow-ink-lg ${
           mobileBottomOffset
-            ? "bottom-[84px] left-3 right-3 max-w-none rounded-2xl"
+            ? "bottom-[116px] left-3 right-3 max-w-none rounded-2xl"
             : "bottom-20 left-3 right-3 max-w-none md:bottom-5 md:left-auto md:right-5 md:max-w-[92vw]"
         }`}
       >

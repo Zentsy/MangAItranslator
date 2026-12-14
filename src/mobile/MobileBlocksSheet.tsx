@@ -2,7 +2,9 @@ import React, { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDownUp,
+  Check,
   ChevronUp,
+  Copy,
   Merge,
   Plus,
   Trash2,
@@ -11,14 +13,19 @@ import {
 import {
   useMangaStore,
   type BlockType,
+  type MangaPage,
   type TranslationBlock,
 } from "@/store/useMangaStore";
+import { Slider } from "@/components/ui/slider";
 
 export type SheetSnap = "collapsed" | "half" | "expanded";
 
 interface MobileBlocksSheetProps {
   pageId: string;
   blocks: TranslationBlock[];
+  pages: MangaPage[];
+  currentPageIndex: number;
+  onSelectPage: (index: number) => void;
   isBatchActive: boolean;
   onOpenUltra: () => void;
 }
@@ -55,20 +62,19 @@ const BLOCK_TYPE_OPTIONS: Array<{
   },
 ];
 
-const SNAP_HEIGHT_VALUE: Record<SheetSnap, string> = {
-  collapsed: "calc(72px + env(safe-area-inset-bottom, 0px))",
-  half: "48dvh",
-  expanded: "78dvh",
-};
-
 const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
   pageId,
   blocks,
+  pages,
+  currentPageIndex,
+  onSelectPage,
   isBatchActive,
   onOpenUltra,
 }) => {
   const [snap, setSnap] = useState<SheetSnap>("collapsed");
   const [openTypePickerId, setOpenTypePickerId] = useState<string | null>(null);
+  const [copiedBlockId, setCopiedBlockId] = useState<string | null>(null);
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const dragStartYRef = useRef<number | null>(null);
 
   const {
@@ -78,6 +84,18 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
     addBlock,
     removeBlock,
   } = useMangaStore();
+
+  const hasScrubber = pages.length > 1;
+  const collapsedHeight = hasScrubber
+    ? "calc(104px + env(safe-area-inset-bottom, 0px))"
+    : "calc(72px + env(safe-area-inset-bottom, 0px))";
+
+  const targetHeight =
+    snap === "collapsed"
+      ? collapsedHeight
+      : snap === "half"
+        ? "48dvh"
+        : "78dvh";
 
   const cycleSnap = () => {
     setSnap((prev) =>
@@ -108,29 +126,114 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
     }
   };
 
+  const handleCopyBlock = (block: TranslationBlock) => {
+    if (!block.text.trim()) return;
+    void navigator.clipboard?.writeText(block.text).catch(() => undefined);
+    setCopiedBlockId(block.id);
+    window.setTimeout(() => {
+      setCopiedBlockId((prev) => (prev === block.id ? null : prev));
+    }, 1400);
+  };
+
+  const previewPage = scrubIndex !== null ? pages[scrubIndex] : null;
+  const activeScrubDisplay = scrubIndex !== null ? scrubIndex : currentPageIndex;
+
   return (
     <motion.section
       aria-label="Blocos de tradução"
       initial={false}
-      animate={{ height: SNAP_HEIGHT_VALUE[snap] }}
-      transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.9 }}
-      className="relative z-20 flex shrink-0 flex-col overflow-hidden rounded-t-3xl border-t border-app-border/80 bg-app-surface shadow-[0_-12px_32px_rgba(0,0,0,0.42)] pb-[env(safe-area-inset-bottom,0px)]"
+      animate={{ height: targetHeight }}
+      transition={{ type: "spring", stiffness: 390, damping: 36, mass: 0.85 }}
+      className="relative z-20 flex shrink-0 flex-col rounded-t-3xl border-t border-app-border/80 bg-app-surface shadow-[0_-12px_32px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
     >
-      {/* Drag Handle & Compact Header */}
+      {/* Live Floating Thumbnail Preview Popup while scrubbing pages (Shonen Jump / Mihon pattern) */}
+      <AnimatePresence>
+        {previewPage && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.92 }}
+            transition={{ duration: 0.14 }}
+            className="pointer-events-none absolute -top-[146px] left-1/2 z-40 flex -translate-x-1/2 flex-col items-center rounded-2xl border border-app-accent/60 bg-app-surface/95 p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-md"
+          >
+            <div className="h-[100px] w-[72px] overflow-hidden rounded-xl bg-app-bg">
+              {previewPage.url ? (
+                <img
+                  src={previewPage.url}
+                  alt={previewPage.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center font-mono text-xs text-app-text-secondary">
+                  {(scrubIndex ?? 0) + 1}
+                </div>
+              )}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 px-1">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  previewPage.status === "completed"
+                    ? "bg-app-success"
+                    : "bg-app-accent"
+                }`}
+              />
+              <span className="font-mono text-[10px] font-bold text-app-text-primary">
+                {(scrubIndex ?? 0) + 1} / {pages.length}
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Drag Handle + Scrubber + Compact Header */}
       <div
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
-        className="flex shrink-0 touch-none flex-col px-4 pt-2.5 pb-2.5 select-none"
+        className="flex shrink-0 touch-none flex-col px-4 pt-2 pb-2.5 select-none"
       >
         <button
           type="button"
           onClick={cycleSnap}
           aria-label="Alternar tamanho do painel de blocos"
-          className="mx-auto mb-2 flex h-2.5 w-16 items-center justify-center"
+          className="mx-auto mb-1.5 flex h-2.5 w-16 items-center justify-center"
         >
           <span className="h-1 w-10 rounded-full bg-app-text-secondary/35" />
         </button>
 
+        {/* Quick Page Scrubber (shadcn/ui Slider) */}
+        {hasScrubber && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            className="mb-2 flex items-center gap-2.5 px-0.5"
+          >
+            <span className="w-7 font-mono text-[10px] font-bold text-app-text-secondary">
+              {activeScrubDisplay + 1}
+            </span>
+            <Slider
+              min={0}
+              max={pages.length - 1}
+              step={1}
+              value={[activeScrubDisplay]}
+              onValueChange={([val]) => {
+                setScrubIndex(val);
+              }}
+              onValueCommit={([val]) => {
+                setScrubIndex(null);
+                if (val !== currentPageIndex) {
+                  onSelectPage(val);
+                }
+              }}
+              aria-label="Navegar entre páginas"
+              className="flex-1"
+            />
+            <span className="w-7 text-right font-mono text-[10px] font-bold text-app-text-secondary">
+              {pages.length}
+            </span>
+          </div>
+        )}
+
+        {/* Blocks Header Row */}
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -201,6 +304,7 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
                   BLOCK_TYPE_OPTIONS.find((opt) => opt.id === block.type) ||
                   BLOCK_TYPE_OPTIONS[0];
                 const isTypeOpen = openTypePickerId === block.id;
+                const isCopied = copiedBlockId === block.id;
 
                 return (
                   <motion.div
@@ -209,10 +313,10 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.16 }}
+                    transition={{ duration: 0.14 }}
                     className="space-y-2 rounded-2xl border border-app-border/75 bg-app-bg/75 p-3"
                   >
-                    {/* Header: Number + Clickable Type Chip */}
+                    {/* Header: Number + Clickable Type Chip + Actions */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-app-accent/15 px-1.5 font-mono text-[11px] font-bold text-app-accent">
@@ -234,6 +338,21 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1">
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.88 }}
+                          onClick={() => handleCopyBlock(block)}
+                          aria-label={`Copiar bloco ${index + 1}`}
+                          title="Copiar texto"
+                          className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                            isCopied
+                              ? "border-app-success/50 bg-app-success/15 text-app-success"
+                              : "border-app-border/70 bg-app-surface text-app-text-secondary"
+                          }`}
+                        >
+                          {isCopied ? <Check size={13} /> : <Copy size={12} />}
+                        </motion.button>
+
                         <motion.button
                           type="button"
                           whileTap={{ scale: 0.88 }}
@@ -264,7 +383,7 @@ const MobileBlocksSheet: React.FC<MobileBlocksSheetProps> = ({
                           onClick={() => removeBlock(pageId, block.id)}
                           aria-label={`Remover bloco ${index + 1}`}
                           title="Remover bloco"
-                          className="flex h-7 w-7 items-center justify-center rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-400"
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-500"
                         >
                           <Trash2 size={13} />
                         </motion.button>

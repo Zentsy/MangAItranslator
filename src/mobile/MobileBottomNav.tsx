@@ -157,7 +157,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               {isActive && (
                 <motion.span
                   layoutId="mobile-nav-pill"
-                  transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                  transition={{ type: "spring", stiffness: 620, damping: 38 }}
                   className="absolute inset-0 rounded-full bg-app-accent shadow-[0_6px_16px_rgb(var(--app-accent)/0.38)]"
                 />
               )}
