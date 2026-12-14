@@ -113,20 +113,35 @@ export function Download() {
         </Reveal>
 
         <Reveal delay={140}>
-          <div className="hazard mx-auto mt-10 max-w-4xl border-[3px] border-ink bg-parch pt-8">
-            <div className="p-7">
-              <p className="flex items-center gap-3 font-display text-2xl uppercase tracking-wide text-ink">
-                <IconWarn className="h-7 w-7 text-verm" />
-                O SmartScreen avisou? Calma.
-              </p>
-              <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-ink/75">
-                O app é novo e ainda não tem <strong>code signing</strong> de distribuição no
-                Windows — por isso o SmartScreen pode mostrar “aplicativo não reconhecido”. Isso
-                não significa malware: o instalador só não tem reputação consolidada ainda (a
-                assinatura do updater valida atualizações, mas é outra coisa). Code signing está no
-                roadmap; enquanto isso, baixe sempre deste repositório oficial e revise o aviso com
-                calma.
-              </p>
+          <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-2">
+            <div className="hazard border-[3px] border-ink bg-parch pt-8">
+              <div className="p-6 sm:p-7">
+                <p className="flex items-center gap-3 font-display text-2xl uppercase tracking-wide text-ink">
+                  <IconWarn className="h-7 w-7 shrink-0 text-verm" />
+                  Windows · Aviso do SmartScreen?
+                </p>
+                <p className="mt-3 text-[15px] leading-relaxed text-ink/75">
+                  Como o MangAI é um app independente e gratuito, o Windows pode mostrar um aviso de
+                  “aplicativo não reconhecido” ao abrir o instalador. É normal: basta clicar em{" "}
+                  <strong className="text-ink">Mais informações</strong> e depois em{" "}
+                  <strong className="text-ink">Executar assim mesmo</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="hazard border-[3px] border-ink bg-parch pt-8">
+              <div className="p-6 sm:p-7">
+                <p className="flex items-center gap-3 font-display text-2xl uppercase tracking-wide text-ink">
+                  <IconWarn className="h-7 w-7 shrink-0 text-verm" />
+                  Android · Aviso do Play Protect?
+                </p>
+                <p className="mt-3 text-[15px] leading-relaxed text-ink/75">
+                  Como o app é instalado por fora da Play Store, o celular pode pedir permissão e o
+                  Google Play Protect pode sugerir verificar o arquivo. Toque em{" "}
+                  <strong className="text-ink">Verificar app</strong> — em poucos segundos ele
+                  confirma que está seguro e libera a instalação.
+                </p>
+              </div>
             </div>
           </div>
         </Reveal>
@@ -175,7 +190,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3 font-pixel text-sm">
               {[
                 { href: LINKS.repo, label: "GitHub ↗" },
-                { href: LINKS.v045, label: "Release v0.4.5 ↗" },
+                { href: LINKS.latest, label: "Release v0.5.0 ↗" },
                 { href: LINKS.license, label: "Licença MIT ↗" },
                 { href: LINKS.issues, label: "Reportar bug ↗" },
                 { href: "#roadmap", label: "Roadmap" },
@@ -231,8 +246,8 @@ export function Footer() {
               </li>
             </ul>
             <p className="mt-6 border-2 border-paper/20 px-3 py-2 font-pixel text-[11px] leading-relaxed text-paper/45">
-              status: beta funcional em Windows — foco em polir, validar o updater e caçar bugs de
-              uso real.
+              status: beta funcional no Windows e Android — foco em polir a leitura, tradução em
+              lote e ouvir quem usa no dia a dia.
             </p>
           </div>
         </div>
@@ -240,7 +255,7 @@ export function Footer() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t-2 border-paper/15 pt-6 font-pixel text-xs text-paper/45">
           <p>© 2026 Zentsy — open source sob licença MIT</p>
           <p>
-            v0.4.5 · beta · <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
+            v0.5.0 · beta · <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
           </p>
         </div>
       </div>
