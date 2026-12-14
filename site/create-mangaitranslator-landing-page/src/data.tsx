@@ -10,14 +10,18 @@ import {
   IconExport,
 } from "./icons";
 
+declare const __APP_VERSION__: string;
+
+export const APP_VERSION_RAW =
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.5.0";
+export const APP_VERSION = `v${APP_VERSION_RAW}`;
+
 export const LINKS = {
   repo: "https://github.com/Zentsy/MangAItranslator",
   latest: "https://github.com/Zentsy/MangAItranslator/releases/latest",
-  downloadDirect:
-    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.5.0/MangAI.Translator_0.5.0_x64-setup.exe",
-  androidDownloadDirect:
-    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.5.0/MangAI-Translator-android-arm64-v8a.apk",
-  v050: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.5.0",
+  downloadDirect: `https://github.com/Zentsy/MangAItranslator/releases/download/${APP_VERSION}/MangAI.Translator_${APP_VERSION_RAW}_x64-setup.exe`,
+  androidDownloadDirect: `https://github.com/Zentsy/MangAItranslator/releases/download/${APP_VERSION}/MangAI-Translator-android-arm64-v8a.apk`,
+  currentRelease: `https://github.com/Zentsy/MangAItranslator/releases/tag/${APP_VERSION}`,
   v045: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5",
   v042: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.2",
   v041: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.1",
@@ -37,14 +41,14 @@ export type DownloadInfo = {
 export const DownloadContext = createContext<DownloadInfo>({
   downloadUrl: LINKS.downloadDirect,
   androidDownloadUrl: LINKS.androidDownloadDirect,
-  version: "v0.5.0",
+  version: APP_VERSION,
 });
 
 export function DownloadProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<DownloadInfo>({
     downloadUrl: LINKS.downloadDirect,
     androidDownloadUrl: LINKS.androidDownloadDirect,
-    version: "v0.5.0",
+    version: APP_VERSION,
   });
 
   useEffect(() => {
