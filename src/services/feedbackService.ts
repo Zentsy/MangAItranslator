@@ -28,7 +28,7 @@ export interface SubmitFeedbackResult {
 }
 
 export const DEFAULT_FEEDBACK_ENDPOINT =
-  "https://mangai-feedback.zentsy.workers.dev/api/feedback";
+  "https://mangai-feedback.zentsyastros.workers.dev/api/feedback";
 
 export const GITHUB_ISSUES_NEW_URL =
   "https://github.com/Zentsy/MangAItranslator/issues/new";
