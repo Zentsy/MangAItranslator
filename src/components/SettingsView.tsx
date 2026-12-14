@@ -118,12 +118,13 @@ const CHANGELOG_ITEMS = [
   {
     version: "v0.5.0",
     badge: "Atual",
-    title: "App Android Oficial, Pacotes .CBZ / .mangai & Auto-Updater Mobile",
+    title: "App Android Oficial, Pacotes .CBZ / .mangai & Canal de Feedback",
     items: [
-      "App Android Oficial (arm64-v8a): interface mobile dedicada com tema principal escuro (Kissa Noturno) e tema claro, barra de navegação inferior, Editor em tela cheia com Bottom Sheet deslizável e botões táteis para Mesclar, Inverter e Modo ULTRA.",
-      "Importação nativa de .CBZ / .ZIP e Pacote Autocontido .mangai: extraia capítulos compactados direto no app e compartilhe projetos completos (imagens, traduções, caixas e glossário) entre PC e celular em um único arquivo.",
-      "Auto-Updater In-App no Android: checagem automática de novas versões, download do APK com barra de progresso dentro do app e acionamento direto do instalador do Android via FileProvider.",
-      "Cofre Criptografado AES-256-GCM no Android & Motores de Nuvem: proteção local para API keys e sessões OAuth do ChatGPT no celular, mantendo visíveis apenas os motores em nuvem (Gemini, ChatGPT OAuth, Groq e OpenRouter) no Android.",
+      "App Android Oficial (arm64-v8a): interface mobile dedicada nos temas Kissa Noturno e Papel Claro, guia interativo de 4 passos, navegação com gestos (swipe pra virar página, slider com prévia em miniatura e HUD que esconde ao tocar), zoom livre e edição de falas em painel deslizável.",
+      "Importação nativa de .CBZ / .ZIP e Pacote .mangai (PC ↔ Celular): abra capítulos compactados direto no app e leve projetos completos (imagens, traduções e glossário) entre Windows e Android em um único arquivo.",
+      "Canal de Feedback Anônimo (Desktop & Android): reporte bugs, sugira melhorias ou mande um salve direto de dentro do app sem precisar fazer login no GitHub.",
+      "Atualização direta no Android & Cofre Criptografado: verificação de novas versões dentro do app com download e instalação do APK, mantendo suas chaves protegidas localmente.",
+      "Persistência das opções do Modo ULTRA e Perfil de Tradução compacto em 3 abas no celular.",
     ],
   },
   {
