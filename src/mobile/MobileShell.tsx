@@ -7,6 +7,7 @@ import MobileLibrary from "@/mobile/MobileLibrary";
 import MobileEditor from "@/mobile/MobileEditor";
 import MobileSettings from "@/mobile/MobileSettings";
 import MobileOnboarding from "@/mobile/MobileOnboarding";
+import MobileFeedbackSheet from "@/mobile/MobileFeedbackSheet";
 import ConfirmModal from "@/components/ConfirmModal";
 import StatusModal, { type StatusType } from "@/components/StatusModal";
 import UpdateModal from "@/components/UpdateModal";
@@ -59,6 +60,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
   const [isEditorBatchActive, setIsEditorBatchActive] = useState(false);
   const [pendingNavView, setPendingNavView] = useState<MobileView | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [showExitHint, setShowExitHint] = useState(false);
   const lastBackPressRef = useRef(0);
   const exitHintTimerRef = useRef<number | null>(null);
@@ -80,6 +82,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
   const isUpdateOpenRef = useRef(isUpdateModalOpen);
   const statusOpenRef = useRef(statusModal.isOpen);
   const showGuideRef = useRef(showGuide);
+  const showFeedbackRef = useRef(showFeedback);
 
   useEffect(() => {
     currentViewRef.current = currentView;
@@ -106,6 +109,10 @@ const MobileShell: React.FC<MobileShellProps> = ({
   }, [showGuide]);
 
   useEffect(() => {
+    showFeedbackRef.current = showFeedback;
+  }, [showFeedback]);
+
+  useEffect(() => {
     if (!isAndroid || !isTauriRuntime()) {
       return;
     }
@@ -114,6 +121,10 @@ const MobileShell: React.FC<MobileShellProps> = ({
     let unregister: (() => Promise<void>) | null = null;
 
     const handleAndroidBack = () => {
+      if (showFeedbackRef.current) {
+        setShowFeedback(false);
+        return;
+      }
       if (showGuideRef.current) {
         setShowGuide(false);
         return;
@@ -239,6 +250,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
             onOpenLibrary={() => handleSelectView("library")}
             onOpenSettings={() => handleSelectView("settings")}
             onOpenGuide={() => setShowGuide(true)}
+            onOpenFeedback={() => setShowFeedback(true)}
             onCreatedAndOpenEditor={() => {
               onRefreshProjects();
               setCurrentView("editor");
@@ -293,6 +305,7 @@ const MobileShell: React.FC<MobileShellProps> = ({
             onCheckForUpdates={updater.checkForUpdates}
             onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
             onInstallUpdate={updater.installUpdate}
+            onOpenFeedback={() => setShowFeedback(true)}
           />
         </motion.div>
 
@@ -364,6 +377,13 @@ const MobileShell: React.FC<MobileShellProps> = ({
         forceOpen={showGuide}
         onCloseForce={() => setShowGuide(false)}
         onGoToSettings={() => setCurrentView("settings")}
+      />
+
+      {/* Mobile Anonymous Feedback Sheet */}
+      <MobileFeedbackSheet
+        isOpen={showFeedback}
+        isAndroid={isAndroid}
+        onClose={() => setShowFeedback(false)}
       />
 
       <ConfirmModal

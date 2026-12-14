@@ -48,15 +48,17 @@ import {
   Play,
   RefreshCw,
   BookOpen,
+  MessageSquarePlus,
 } from "lucide-react";
 
 const EditorView = lazy(() => import("@/components/EditorView"));
 const LibraryView = lazy(() => import("@/components/LibraryView"));
 const SettingsView = lazy(() => import("@/components/SettingsView"));
+const FeedbackView = lazy(() => import("@/components/FeedbackView"));
 const OnboardingOverlay = lazy(() => import("@/components/OnboardingOverlay"));
 const MobileShell = lazy(() => import("@/mobile/MobileShell"));
 
-type AppView = "dashboard" | "editor" | "library" | "settings";
+type AppView = "dashboard" | "editor" | "library" | "settings" | "feedback";
 
 const getViewLoadingInfo = (view: AppView) => {
   switch (view) {
@@ -70,11 +72,16 @@ const getViewLoadingInfo = (view: AppView) => {
         text: "Acessando Acervo Editorial",
         subtitle: "書庫 • CONSULTANDO TOMOS DO PROJETO",
       };
-    case "settings":
-      return {
-        text: "Carregando Configurações",
-        subtitle: "設定 • AJUSTES DO SISTEMA E MOTORES",
-      };
+      case "settings":
+        return {
+          text: "Carregando Configurações",
+          subtitle: "設定 • AJUSTES DO SISTEMA E MOTORES",
+        };
+      case "feedback":
+        return {
+          text: "Abrindo Canal de Feedback",
+          subtitle: "声 • BUGS, IDEIAS E SUGESTÕES",
+        };
     default:
       return {
         text: "Preparando Painel",
@@ -229,6 +236,7 @@ function App() {
     { id: "dashboard", label: "Dashboard", caption: "Inicio", icon: LayoutGrid },
     { id: "library", label: "Biblioteca", caption: "Historico", icon: Library },
     { id: "editor", label: "Editor", caption: currentProjectId ? "Projeto ativo" : "Sem projeto", icon: FileImage, disabled: !currentProjectId },
+    { id: "feedback", label: "Feedback", caption: "Bugs & Ideias", icon: MessageSquarePlus },
     { id: "settings", label: "Ajustes", caption: "Engine e tema", icon: Settings },
   ];
 
@@ -388,7 +396,7 @@ function App() {
         <Suspense fallback={<ViewLoader view={currentView} />}>
           <MobileShell
             isAndroid={platform.isAndroid}
-            currentView={currentView}
+            currentView={currentView === "feedback" ? "dashboard" : currentView}
             setCurrentView={setCurrentView}
             recentProjects={recentProjects}
             onRefreshProjects={() => void loadRecentProjects()}
@@ -1217,8 +1225,40 @@ function App() {
                     </div>
                   )}
                 </section>
+
+                {/* Banner Editorial de Feedback Direto */}
+                <section className="mt-8">
+                  <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl border-2 border-app-border bg-app-card px-6 py-4 shadow-ink">
+                    <div className="halftone pointer-events-none absolute inset-0 opacity-[0.03]" />
+                    <div className="relative z-10 flex items-center gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 -rotate-2 items-center justify-center border-2 border-app-text-primary bg-app-accent font-brush text-xl font-black text-white shadow-hanko">
+                        声
+                      </div>
+                      <div>
+                        <h3 className="font-display text-base uppercase tracking-wider text-app-text-primary">
+                          Achou um bug ou tem uma ideia pro MangAI?
+                        </h3>
+                        <p className="text-xs text-app-text-secondary">
+                          Mande direto por aqui sem precisar fazer login — ajuda a priorizar as próximas versões.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentView("feedback")}
+                      className="relative z-10 inline-flex items-center gap-2 rounded-xl border-2 border-app-text-primary bg-app-accent px-4 py-2.5 font-display text-xs uppercase tracking-wider text-white shadow-ink transition-transform hover:-translate-y-0.5"
+                    >
+                      <MessageSquarePlus size={14} />
+                      <span>Enviar Feedback</span>
+                    </button>
+                  </div>
+                </section>
                 </div>
               </main>
+            )}
+
+            {currentView === 'feedback' && (
+              <FeedbackView onBack={() => setCurrentView('dashboard')} />
             )}
 
             {currentView === 'library' && (

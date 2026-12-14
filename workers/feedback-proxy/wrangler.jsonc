@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mangai-feedback",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-14",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "GITHUB_OWNER": "Zentsy",
+    "GITHUB_REPO": "MangAItranslator",
+    "RATE_LIMIT_MAX_PER_HOUR": "4"
+  }
+}

@@ -13,6 +13,7 @@ import {
   Heart,
   Key,
   LogOut,
+  MessageSquarePlus,
   Moon,
   PlayCircle,
   RefreshCw,
@@ -68,6 +69,7 @@ interface MobileSettingsProps {
   onCheckForUpdates: () => Promise<UpdateCheckResult>;
   onOpenUpdateModal: () => void;
   onInstallUpdate: () => Promise<boolean>;
+  onOpenFeedback?: () => void;
 }
 
 const GITHUB_URL = "https://github.com/Zentsy/MangAItranslator";
@@ -97,6 +99,7 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
   onCheckForUpdates,
   onOpenUpdateModal,
   onInstallUpdate,
+  onOpenFeedback,
 }) => {
   const {
     translationEngine,
@@ -830,6 +833,30 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
             </div>
             <ExternalLink size={16} className="shrink-0 opacity-90" />
           </motion.button>
+
+          {onOpenFeedback && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={onOpenFeedback}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-app-border/80 bg-app-bg/90 px-4 py-2.5 text-left"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-app-accent/15 text-app-accent">
+                  <MessageSquarePlus size={16} />
+                </span>
+                <div>
+                  <div className="text-xs font-bold text-app-text-primary">
+                    Enviar Feedback ou Bug
+                  </div>
+                  <div className="text-[10px] text-app-text-secondary">
+                    Sem login · cai direto no projeto
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={15} className="shrink-0 text-app-text-secondary" />
+            </motion.button>
+          )}
 
           {/* YouTube Channel Zentsy + GitHub */}
           <div className="grid grid-cols-2 gap-2.5">

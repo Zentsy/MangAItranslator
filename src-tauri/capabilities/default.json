@@ -24,6 +24,7 @@
       "allow": [
         { "url": "https://openrouter.ai/**" },
         { "url": "https://api.groq.com/**" },
+        { "url": "https://*.workers.dev/**" },
         { "url": "http://localhost:1234/**" },
         { "url": "http://127.0.0.1:1234/**" }
       ]

@@ -12,6 +12,7 @@ import {
   Key,
   Library,
   Loader2,
+  MessageSquarePlus,
   PackageOpen,
   PenTool,
   Play,
@@ -55,6 +56,7 @@ interface MobileDashboardProps {
   onOpenLibrary: () => void;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
+  onOpenFeedback: () => void;
   onCreatedAndOpenEditor: () => void;
 }
 
@@ -92,6 +94,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({
   onOpenLibrary,
   onOpenSettings,
   onOpenGuide,
+  onOpenFeedback,
   onCreatedAndOpenEditor,
 }) => {
   const {
@@ -1027,6 +1030,29 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({
             )}
           </section>
         )}
+
+        {/* Quick Feedback / Bug Strip */}
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.97 }}
+          onClick={onOpenFeedback}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-app-border/75 bg-app-surface/90 px-3.5 py-3 text-left shadow-sm backdrop-blur-sm"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-app-accent/14 text-app-accent">
+              <MessageSquarePlus size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-bold text-app-text-primary">
+                Achou um bug ou tem uma ideia?
+              </div>
+              <div className="truncate text-[10px] text-app-text-secondary">
+                Mande seu feedback direto por aqui (sem login)
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0 text-app-text-secondary" />
+        </motion.button>
       </div>
 
       <ChapterNameModal
