@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import MobileBottomNav, { type MobileView } from "@/mobile/MobileBottomNav";
 import MobileDashboard from "@/mobile/MobileDashboard";
 import MobileLibrary from "@/mobile/MobileLibrary";
@@ -10,6 +11,7 @@ import StatusModal, { type StatusType } from "@/components/StatusModal";
 import UpdateModal from "@/components/UpdateModal";
 import type { DBProject } from "@/services/dbService";
 import type { AvailableUpdateInfo, UpdateCheckResult } from "@/hooks/useAppUpdater";
+import { isTauriRuntime } from "@/services/platformService";
 import { useMangaStore } from "@/store/useMangaStore";
 
 interface MobileShellProps {
@@ -53,6 +55,9 @@ const MobileShell: React.FC<MobileShellProps> = ({
   const { currentProjectId } = useMangaStore();
   const [isEditorBatchActive, setIsEditorBatchActive] = useState(false);
   const [pendingNavView, setPendingNavView] = useState<MobileView | null>(null);
+  const [showExitHint, setShowExitHint] = useState(false);
+  const lastBackPressRef = useRef(0);
+  const exitHintTimerRef = useRef<number | null>(null);
   const [statusModal, setStatusModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -64,6 +69,123 @@ const MobileShell: React.FC<MobileShellProps> = ({
     description: "",
     type: "info",
   });
+
+  const currentViewRef = useRef(currentView);
+  const isBatchActiveRef = useRef(isEditorBatchActive);
+  const pendingNavRef = useRef(pendingNavView);
+  const isUpdateOpenRef = useRef(isUpdateModalOpen);
+  const statusOpenRef = useRef(statusModal.isOpen);
+
+  useEffect(() => {
+    currentViewRef.current = currentView;
+  }, [currentView]);
+
+  useEffect(() => {
+    isBatchActiveRef.current = isEditorBatchActive;
+  }, [isEditorBatchActive]);
+
+  useEffect(() => {
+    pendingNavRef.current = pendingNavView;
+  }, [pendingNavView]);
+
+  useEffect(() => {
+    isUpdateOpenRef.current = isUpdateModalOpen;
+  }, [isUpdateModalOpen]);
+
+  useEffect(() => {
+    statusOpenRef.current = statusModal.isOpen;
+  }, [statusModal.isOpen]);
+
+  useEffect(() => {
+    if (!isAndroid || !isTauriRuntime()) {
+      return;
+    }
+
+    let isDisposed = false;
+    let unregister: (() => Promise<void>) | null = null;
+
+    const handleAndroidBack = () => {
+      // 1. Fecha modais controlados pelo shell primeiro
+      if (pendingNavRef.current !== null) {
+        setPendingNavView(null);
+        return;
+      }
+      if (statusOpenRef.current) {
+        setStatusModal((prev) => ({ ...prev, isOpen: false }));
+        return;
+      }
+      if (isUpdateOpenRef.current) {
+        setIsUpdateModalOpen(false);
+        return;
+      }
+
+      // 2. Fecha qualquer diálogo aberto (Batch, Export, Glossário, Perfil, etc.)
+      const openDialog = document.querySelector('[role="dialog"]');
+      if (openDialog) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+        );
+        return;
+      }
+
+      // 3. Navegação interna sem matar o app
+      const view = currentViewRef.current;
+      if (view === "editor") {
+        if (isBatchActiveRef.current) {
+          setPendingNavView("library");
+          return;
+        }
+        onRefreshProjects();
+        setCurrentView("library");
+        return;
+      }
+
+      if (view === "library" || view === "settings") {
+        setCurrentView("dashboard");
+        return;
+      }
+
+      // 4. Na tela inicial, exige duplo toque para sair
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2200) {
+        void exit(0).catch(console.error);
+        return;
+      }
+
+      lastBackPressRef.current = now;
+      setShowExitHint(true);
+      if (exitHintTimerRef.current !== null) {
+        window.clearTimeout(exitHintTimerRef.current);
+      }
+      exitHintTimerRef.current = window.setTimeout(() => {
+        setShowExitHint(false);
+      }, 2200);
+    };
+
+    void onBackButtonPress(() => {
+      handleAndroidBack();
+    })
+      .then((listener) => {
+        if (isDisposed) {
+          void listener.unregister().catch(() => undefined);
+          return;
+        }
+        unregister = () => listener.unregister();
+      })
+      .catch((error) => {
+        console.warn("[MobileShell] Falha ao registrar botão Voltar:", error);
+      });
+
+    return () => {
+      isDisposed = true;
+      if (exitHintTimerRef.current !== null) {
+        window.clearTimeout(exitHintTimerRef.current);
+      }
+      if (unregister) {
+        void unregister().catch(() => undefined);
+      }
+    };
+  }, [isAndroid, onRefreshProjects, setCurrentView, setIsUpdateModalOpen]);
 
   const handleSelectView = (targetView: MobileView) => {
     if (targetView === currentView) {
@@ -150,6 +272,23 @@ const MobileShell: React.FC<MobileShellProps> = ({
         </AnimatePresence>
       </main>
 
+      {/* Double-back exit hint toast */}
+      <AnimatePresence>
+        {showExitHint && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+            transition={{ duration: 0.16 }}
+            className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4"
+          >
+            <div className="rounded-full border border-app-border/80 bg-app-surface/95 px-4 py-2 text-xs font-semibold text-app-text-primary shadow-xl backdrop-blur-md">
+              Toque novamente para sair
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {currentView !== "editor" && (
           <motion.div
@@ -178,9 +317,9 @@ const MobileShell: React.FC<MobileShellProps> = ({
             setCurrentView(target);
           }
         }}
-        title="Sair do editor com lote ativo?"
-        description="As páginas já concluídas foram salvas no SQLite local, mas sair do editor cancela as restantes na fila."
-        confirmText="Cancelar lote e navegar"
+        title="Sair do editor com lote rodando?"
+        description="O que já foi traduzido está salvo, mas sair agora interrompe as páginas restantes."
+        confirmText="Parar lote e sair"
         variant="destructive"
       />
 

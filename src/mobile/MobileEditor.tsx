@@ -889,9 +889,9 @@ const MobileEditor: React.FC<MobileEditorProps> = ({
           setShowConfirmLeaveBatch(false);
           onBack();
         }}
-        title="Sair enquanto o lote está ativo?"
-        description="As páginas concluídas já estão salvas no banco SQLite local, mas as restantes serão canceladas ao sair do editor."
-        confirmText="Cancelar lote e sair"
+        title="Sair enquanto o lote está rodando?"
+        description="O que já foi traduzido está salvo, mas sair agora interrompe as páginas restantes."
+        confirmText="Parar lote e sair"
         variant="destructive"
       />
 

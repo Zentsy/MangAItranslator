@@ -8,6 +8,9 @@
     "main"
   ],
   "permissions": [
-    "android-updater:default"
+    "android-updater:default",
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener",
+    "core:app:allow-exit"
   ]
 }

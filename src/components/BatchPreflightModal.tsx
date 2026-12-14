@@ -310,8 +310,8 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
       id: "safe",
       kanji: "静",
       title: "SEGURO",
-      subtitle: `${profile.modeConcurrency.safe}× sequencial`,
-      continuityLabel: "Contexto página-a-página exato",
+      subtitle: `${profile.modeConcurrency.safe} página por vez`,
+      continuityLabel: "Melhor contexto entre páginas",
       icon: <ShieldCheck className="h-4 w-4" />,
       badge: !profile.supportsUltra ? "RECOMENDADO" : undefined,
       capped: false,
@@ -320,25 +320,25 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
       id: "fast",
       kanji: "速",
       title: "RÁPIDO",
-      subtitle: `${profile.modeConcurrency.fast}× paralelo`,
+      subtitle: `${profile.modeConcurrency.fast}× ao mesmo tempo`,
       continuityLabel:
         profile.modeConcurrency.fast > 1
-          ? "Equilíbrio + AIMD adaptativo"
-          : "Limitado a 1× neste motor",
+          ? "Bom equilíbrio de ritmo"
+          : "1 página por vez neste motor",
       icon: <Gauge className="h-4 w-4" />,
-      badge: profile.supportsUltra ? "EQUILIBRADO" : profile.modeConcurrency.fast === 1 ? "CAP 1×" : undefined,
+      badge: profile.supportsUltra ? "EQUILIBRADO" : profile.modeConcurrency.fast === 1 ? "MÁX 1×" : undefined,
       capped: profile.modeConcurrency.fast === 1,
     },
     {
       id: "ultra",
       kanji: "雷",
       title: "ULTRA",
-      subtitle: `${profile.modeConcurrency.ultra}× rajada`,
+      subtitle: `${profile.modeConcurrency.ultra}× ao mesmo tempo`,
       continuityLabel: profile.supportsUltra
-        ? "Máxima cadência + cooldown 429"
-        : `Teto do provedor: ${profile.modeConcurrency.ultra}×`,
+        ? "Velocidade máxima com pausa automática"
+        : `Limite deste motor: ${profile.modeConcurrency.ultra}×`,
       icon: <Zap className="h-4 w-4" />,
-      badge: profile.supportsUltra ? `ATÉ ${profile.maxConcurrency}×` : `CAP ${profile.modeConcurrency.ultra}×`,
+      badge: profile.supportsUltra ? `ATÉ ${profile.maxConcurrency}×` : `MÁX ${profile.modeConcurrency.ultra}×`,
       capped: !profile.supportsUltra,
     },
   ];
@@ -400,13 +400,13 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
 
                 <div className="min-w-0">
                   <span className="block font-pixel text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-app-accent truncate">
-                    DESPACHO EM LOTE // BATCH ULTRA
+                    TRADUÇÃO EM LOTE · ULTRA
                   </span>
                   <DialogTitle className="mt-0.5 font-display text-xl sm:text-2xl uppercase tracking-wider text-app-text-primary">
-                    Configurar Tradução em Lote
+                    Traduzir Várias Páginas
                   </DialogTitle>
                   <DialogDescription className="mt-0.5 font-mono text-[11px] text-app-text-secondary">
-                    Checkpoint imediato página-a-página em SQLite com proteção adaptativa contra 429.
+                    Salva cada página na hora. Se a IA pedir pausa, o app espera e continua sem perder nada.
                   </DialogDescription>
                 </div>
               </div>
@@ -432,7 +432,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
                 <span className="inline-grid h-5 w-5 place-items-center border border-app-border bg-app-surface font-pixel text-[10px] text-app-accent">
                   01
                 </span>
-                Escopo das Páginas
+                Quais páginas traduzir
               </h3>
               <span className="font-pixel text-[10px] uppercase tracking-wider text-app-text-secondary">
                 CAPÍTULO: {totalPages} PÁG. · PENDENTES: {untranslatedCount}
@@ -570,10 +570,10 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
                 <span className="inline-grid h-5 w-5 place-items-center border border-app-border bg-app-surface font-pixel text-[10px] text-app-accent">
                   02
                 </span>
-                Cadência & Paralelismo (AIMD)
+                Velocidade
               </h3>
               <span className="font-pixel text-[10px] uppercase tracking-wider text-app-text-secondary">
-                INTERVALO MÍN.: {estimate.minIntervalMs}MS
+                ATÉ {estimate.targetConcurrency}× SIMULTÂNEAS
               </span>
             </div>
 
@@ -650,16 +650,16 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               <span className="inline-grid h-5 w-5 place-items-center border border-app-border bg-app-surface font-pixel text-[10px] text-app-accent">
                 03
               </span>
-              Proteção de Cota & Pipeline de Imagem
+              Opções do Lote
             </h3>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <TactileToggle
-                label="Sobrescrever concluídas"
+                label="Refazer páginas prontas"
                 description={
                   scopeKind === "untranslated"
-                    ? "Inativo no escopo 'Não Traduzidas'."
-                    : "Reprocessa páginas que já têm tradução salva."
+                    ? "Desativado quando traduz só páginas pendentes."
+                    : "Traduz novamente páginas que já estavam concluídas."
                 }
                 checked={scopeKind === "untranslated" ? false : overwriteCompleted}
                 disabled={scopeKind === "untranslated"}
@@ -668,25 +668,25 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               />
 
               <TactileToggle
-                label="Usar 2ª Passada neste lote"
-                description="Refina fluidez editorial com segunda chamada por página."
+                label="2ª Passada de revisão"
+                description="Deixa os diálogos mais naturais com uma revisão extra."
                 checked={useSecondPass}
-                badge="2× REQ"
+                badge="2× USO"
                 icon={<Sparkles className="h-3.5 w-3.5" />}
                 onChange={setUseSecondPass}
               />
 
               <TactileToggle
                 label="Raciocínio Profundo"
-                description="Ativa thinking/reasoning nos modelos compatíveis."
+                description="A IA pensa um pouco mais antes de traduzir (mais preciso)."
                 checked={useThinking}
                 icon={<Brain className="h-3.5 w-3.5" />}
                 onChange={setUseThinking}
               />
 
               <TactileToggle
-                label="Auto-fatiar Webtoons longos"
-                description="Divide tiras verticais (>3200px) com sobreposição de 120px."
+                label="Cortar Webtoons longos"
+                description="Divide páginas muito compridas em fatias para não perder texto."
                 checked={sliceWebtoons}
                 badge="WEBTOON"
                 icon={<Scissors className="h-3.5 w-3.5" />}
@@ -696,8 +696,8 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               {showPaidTierToggle && (
                 <div className="sm:col-span-2">
                   <TactileToggle
-                    label="Conta paga / Tier 1+"
-                    description="Libera paralelismo ULTRA de até 5× (intervalo de 150ms) para chaves com faturamento ativo."
+                    label="Uso conta paga"
+                    description="Libera até 5 páginas ao mesmo tempo se sua chave tiver plano pago."
                     checked={paidTierOverride}
                     badge="ATÉ 5×"
                     icon={<Crown className="h-3.5 w-3.5" />}
@@ -732,7 +732,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
 
               <div className="border border-app-border bg-app-card p-2.5">
                 <span className="font-pixel text-[9px] uppercase tracking-wider text-app-text-secondary">
-                  Req. Estimadas
+                  Chamadas à IA
                 </span>
                 <span className="mt-1 block font-display text-2xl leading-none text-app-accent">
                   {estimate.estimatedRequests}
@@ -758,7 +758,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               <div className="space-y-1.5 border-2 border-dashed border-amber-500/70 bg-amber-500/10 p-3">
                 <div className="flex items-center gap-1.5 font-pixel text-[10px] font-bold uppercase tracking-wider text-amber-400">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  Atenção de Cota & Cadência
+                  Fique de Olho
                 </div>
                 <ul className="space-y-1 font-mono text-[11px] leading-relaxed text-app-text-primary">
                   {estimate.warnings.map((warning, idx) => (
@@ -773,7 +773,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               <div className="space-y-1 border border-dashed border-app-border bg-app-card/70 p-2.5">
                 <div className="flex items-center gap-1.5 font-pixel text-[9px] uppercase tracking-wider text-app-text-secondary">
                   <Info className="h-3 w-3 text-app-accent" />
-                  Perfil do Provedor ({estimate.targetConcurrency}× máx.)
+                  Dica deste motor (até {estimate.targetConcurrency}×)
                 </div>
                 {profile.notes.map((note, idx) => (
                   <p

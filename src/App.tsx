@@ -31,6 +31,7 @@ import {
   listChatGptProfiles,
 } from "@/services/chatgptOAuthService";
 import NanquimLoading from "@/components/NanquimLoading";
+import AppSplashIntro from "@/components/AppSplashIntro";
 import { ChatGptLogo, GeminiLogo, OllamaLogo, getProviderLogo } from "@/components/icons/EngineLogos";
 import {
   LayoutGrid,
@@ -382,25 +383,29 @@ function App() {
 
   if (isMobileLayout) {
     return (
-      <Suspense fallback={<ViewLoader view={currentView} />}>
-        <MobileShell
-          isAndroid={platform.isAndroid}
-          currentView={currentView}
-          setCurrentView={setCurrentView}
-          recentProjects={recentProjects}
-          onRefreshProjects={() => void loadRecentProjects()}
-          onOpenProject={handleOpenProject}
-          updater={updater}
-          isUpdateModalOpen={isUpdateModalOpen}
-          setIsUpdateModalOpen={setIsUpdateModalOpen}
-          onManualUpdateCheck={handleManualUpdateCheck}
-        />
-      </Suspense>
+      <>
+        <AppSplashIntro />
+        <Suspense fallback={<ViewLoader view={currentView} />}>
+          <MobileShell
+            isAndroid={platform.isAndroid}
+            currentView={currentView}
+            setCurrentView={setCurrentView}
+            recentProjects={recentProjects}
+            onRefreshProjects={() => void loadRecentProjects()}
+            onOpenProject={handleOpenProject}
+            updater={updater}
+            isUpdateModalOpen={isUpdateModalOpen}
+            setIsUpdateModalOpen={setIsUpdateModalOpen}
+            onManualUpdateCheck={handleManualUpdateCheck}
+          />
+        </Suspense>
+      </>
     );
   }
 
   return (
     <MangaBackground>
+      <AppSplashIntro />
       <div className="flex h-screen overflow-hidden">
         {/* Sidebar Estilo Lombada de Tankōbon */}
         <aside className="relative z-20 flex w-[118px] flex-col border-r-2 border-nanquim bg-nanquim-deep px-3 py-6 shadow-ink select-none before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-hanko">

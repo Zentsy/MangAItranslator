@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronDown,
   ChevronRight,
+  Coffee,
   Download,
   ExternalLink,
   Eye,
@@ -13,8 +14,10 @@ import {
   Key,
   LogOut,
   Moon,
+  PlayCircle,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Sliders,
   Sun,
   Trash2,
@@ -69,6 +72,7 @@ interface MobileSettingsProps {
 
 const GITHUB_URL = "https://github.com/Zentsy/MangAItranslator";
 const SUPPORT_URL = "https://ko-fi.com/zentsy";
+const YOUTUBE_URL = "https://www.youtube.com/@zentsy";
 
 const SHORT_LANG: Record<string, string> = {
   auto: "AUTO",
@@ -236,7 +240,7 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
       setStatusModal({
         isOpen: true,
         title: "Dados removidos",
-        description: "Projetos, cache de páginas e chaves locais foram apagados.",
+        description: "Capítulos, imagens em cache e chaves locais foram apagados.",
         type: "success",
       });
     } catch (error) {
@@ -263,7 +267,7 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
         result.status === "none"
           ? "App atualizado"
           : result.status === "channel_unavailable"
-            ? "Canal ainda não publicado"
+            ? "Sem nova versão ainda"
             : "Erro ao verificar",
       description: result.message,
       type:
@@ -282,9 +286,18 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
         ? groqApiKey
         : customApiKey;
 
+  const activeProviderReady =
+    translationEngine === "gemini"
+      ? Boolean(apiKey.trim())
+      : translationEngine === "chatgpt"
+        ? chatGptSession.status === "connected" && Boolean(chatGptSession.sharing)
+        : translationEngine === "ollama"
+          ? true
+          : !selectedOpenAiProvider.requiresApiKey || Boolean(activeOpenAiKey.trim());
+
   return (
-    <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-5">
-      {/* Minimal Header */}
+    <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-6">
+      {/* Header */}
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold tracking-tight text-app-text-primary">
           Ajustes
@@ -294,11 +307,27 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
         </span>
       </header>
 
-      {/* 1. Motor de IA — 2x2 Cloud Grid */}
+      {/* 1. Motor de IA */}
       <section className="space-y-2.5">
-        <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.12em] text-app-text-secondary">
-          Motor de IA
-        </h2>
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-app-text-secondary">
+            Motor de IA
+          </h2>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+              activeProviderReady
+                ? "bg-app-success/15 text-app-success"
+                : "bg-app-accent/15 text-app-accent"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                activeProviderReady ? "bg-app-success" : "bg-app-accent"
+              }`}
+            />
+            {activeProviderReady ? "Pronto para traduzir" : "Falta configurar"}
+          </span>
+        </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           {allowedEngines.includes("gemini") && (
@@ -308,12 +337,14 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
               onClick={() => setTranslationEngine("gemini")}
               className={`relative flex items-center justify-between gap-2 rounded-2xl border p-3 text-left transition-colors ${
                 translationEngine === "gemini"
-                  ? "border-app-accent bg-app-accent/12 text-app-text-primary"
+                  ? "border-app-accent bg-app-accent/12 text-app-text-primary shadow-sm"
                   : "border-app-border/75 bg-app-surface text-app-text-secondary"
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <GeminiLogo className="h-4 w-4 shrink-0" />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-bg">
+                  <GeminiLogo className="h-4 w-4" />
+                </span>
                 <span className="truncate text-xs font-bold">Gemini</span>
               </div>
               {translationEngine === "gemini" && (
@@ -329,12 +360,14 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
               onClick={() => setTranslationEngine("chatgpt")}
               className={`relative flex items-center justify-between gap-2 rounded-2xl border p-3 text-left transition-colors ${
                 translationEngine === "chatgpt"
-                  ? "border-app-accent bg-app-accent/12 text-app-text-primary"
+                  ? "border-app-accent bg-app-accent/12 text-app-text-primary shadow-sm"
                   : "border-app-border/75 bg-app-surface text-app-text-secondary"
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <ChatGptLogo className="h-4 w-4 shrink-0 text-app-success" />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-bg">
+                  <ChatGptLogo className="h-4 w-4 text-app-success" />
+                </span>
                 <span className="truncate text-xs font-bold">ChatGPT</span>
               </div>
               {translationEngine === "chatgpt" && (
@@ -365,12 +398,14 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
                   }}
                   className={`relative flex items-center justify-between gap-2 rounded-2xl border p-3 text-left transition-colors ${
                     selected
-                      ? "border-app-accent bg-app-accent/12 text-app-text-primary"
+                      ? "border-app-accent bg-app-accent/12 text-app-text-primary shadow-sm"
                       : "border-app-border/75 bg-app-surface text-app-text-secondary"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    {getProviderLogo(provider.id, "h-4 w-4 shrink-0 text-app-accent")}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-bg">
+                      {getProviderLogo(provider.id, "h-4 w-4 text-app-accent")}
+                    </span>
                     <span className="truncate text-xs font-bold">{provider.label}</span>
                   </div>
                   {selected && (
@@ -387,12 +422,14 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
               onClick={() => setTranslationEngine("ollama")}
               className={`relative flex items-center justify-between gap-2 rounded-2xl border p-3 text-left transition-colors ${
                 translationEngine === "ollama"
-                  ? "border-app-accent bg-app-accent/12 text-app-text-primary"
+                  ? "border-app-accent bg-app-accent/12 text-app-text-primary shadow-sm"
                   : "border-app-border/75 bg-app-surface text-app-text-secondary"
               }`}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <OllamaLogo className="h-4 w-4 shrink-0" />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-bg">
+                  <OllamaLogo className="h-4 w-4" />
+                </span>
                 <span className="truncate text-xs font-bold">Ollama</span>
               </div>
               {translationEngine === "ollama" && (
@@ -402,8 +439,8 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
           )}
         </div>
 
-        {/* Sleek Active Provider Config Card */}
-        <div className="space-y-3 rounded-2xl border border-app-border/75 bg-app-surface p-3.5">
+        {/* Active Provider Config Card */}
+        <div className="space-y-3 rounded-2xl border border-app-border/75 bg-app-surface p-3.5 shadow-sm">
           {translationEngine === "gemini" && (
             <div className="space-y-2.5">
               <div className="flex items-center gap-2 rounded-xl border border-app-border/80 bg-app-bg px-3 py-2.5 focus-within:border-app-accent">
@@ -412,7 +449,7 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
                   type={showKey ? "text" : "password"}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Gemini API Key"
+                  placeholder="Cole sua Gemini API Key"
                   className="w-full bg-transparent text-xs text-app-text-primary outline-none placeholder:text-app-text-secondary/55"
                 />
                 <button
@@ -511,14 +548,14 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
                       onClick={() => void openUrl(CHATGPT_USAGE_URL).catch(console.error)}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-app-border bg-app-bg py-2 text-xs font-semibold text-app-text-primary"
                     >
-                      <span>Uso</span>
+                      <span>Gerenciar uso</span>
                       <ExternalLink size={12} />
                     </button>
                     <button
                       type="button"
                       disabled={isDisconnectingChatGpt}
                       onClick={() => void handleDisconnectChatGpt()}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-400"
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-500"
                     >
                       <LogOut size={12} />
                       <span>Sair</span>
@@ -600,11 +637,11 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
             </select>
           )}
 
-          {/* Compact Animated AI Flag Pills */}
+          {/* AI Flags */}
           <div className="grid grid-cols-3 gap-1.5 pt-0.5">
             {[
               {
-                label: "Thinking",
+                label: "Raciocínio",
                 active: aiThinkingEnabled,
                 toggle: () => setAiThinkingEnabled(!aiThinkingEnabled),
               },
@@ -624,9 +661,9 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
                 type="button"
                 whileTap={{ scale: 0.93 }}
                 onClick={flag.toggle}
-                className={`flex items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-full border px-2 py-2 text-[11px] font-semibold transition-colors ${
                   flag.active
-                    ? "border-app-accent/60 bg-app-accent/15 text-app-text-primary"
+                    ? "border-app-accent/65 bg-app-accent/15 text-app-text-primary"
                     : "border-app-border/75 bg-app-bg text-app-text-secondary"
                 }`}
               >
@@ -642,211 +679,323 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
         </div>
       </section>
 
-      {/* 2. Grouped Clean List */}
-      <section className="overflow-hidden rounded-2xl border border-app-border/75 bg-app-surface divide-y divide-app-border/60">
-        {/* Perfil de Tradução */}
-        <div>
+      {/* 2. Tradução & Aparência */}
+      <section className="space-y-2.5">
+        <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.12em] text-app-text-secondary">
+          Tradução & Visual
+        </h2>
+
+        <div className="overflow-hidden rounded-2xl border border-app-border/75 bg-app-surface divide-y divide-app-border/60 shadow-sm">
+          {/* Perfil de Tradução */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowProfilePanel((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-app-accent/12 text-app-accent">
+                  <Sliders size={15} />
+                </span>
+                <div>
+                  <div className="text-sm font-semibold text-app-text-primary">
+                    Perfil de Tradução
+                  </div>
+                  <div className="text-[11px] text-app-text-secondary">
+                    Idiomas, tom e estilo dos diálogos
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full bg-app-bg px-2.5 py-0.5 font-mono text-[10px] font-semibold text-app-text-secondary">
+                  {profileSummary}
+                </span>
+                <ChevronDown
+                  size={15}
+                  className={`text-app-text-secondary transition-transform duration-200 ${
+                    showProfilePanel ? "rotate-180" : ""
+                  }`}
+                />
+              </div>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {showProfilePanel && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <div className="border-t border-app-border/60 bg-app-bg/45 px-3.5 py-3">
+                    <TranslationProfilePanel compact />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Aparência */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+            <div>
+              <div className="text-sm font-semibold text-app-text-primary">
+                Aparência
+              </div>
+              <div className="text-[11px] text-app-text-secondary">
+                {theme === "dark-organic" ? "Kissa Noturno" : "Papel Claro"}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 rounded-full border border-app-border/75 bg-app-bg p-0.5">
+              {(
+                [
+                  { id: "dark-organic" as const, label: "Escuro", icon: Moon },
+                  { id: "paper-light" as const, label: "Claro", icon: Sun },
+                ]
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTheme(opt.id)}
+                    className={`relative flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                      active ? "text-white" : "text-app-text-secondary"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="settings-theme-pill"
+                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-full bg-app-accent"
+                      />
+                    )}
+                    <Icon size={12} className="relative z-10" />
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Apoie o MangAI & Canal Zentsy (Destaque!) */}
+      <section className="space-y-2.5">
+        <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.12em] text-app-text-secondary">
+          Comunidade & Apoio
+        </h2>
+
+        <div className="relative overflow-hidden rounded-3xl border border-app-accent/35 bg-gradient-to-br from-app-surface via-app-surface to-app-accent/12 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.22)] space-y-3.5">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-app-accent/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-app-accent">
+                <Heart size={11} className="fill-current" />
+                <span>Projeto Gratuito & Indie</span>
+              </div>
+              <h3 className="text-base font-bold tracking-tight text-app-text-primary">
+                Apoie o MangAI e o Zentsy
+              </h3>
+              <p className="text-xs leading-relaxed text-app-text-secondary">
+                Sem anúncios e feito por um dev só. Seu apoio mantém as atualizações vivas no PC e no Android.
+              </p>
+            </div>
+            <div className="flex h-11 w-11 shrink-0 -rotate-3 items-center justify-center rounded-2xl bg-app-accent font-brush text-xl font-black text-white shadow-[0_6px_16px_rgb(var(--app-accent)/0.38)]">
+              漫
+            </div>
+          </div>
+
+          {/* Primary Donation CTA */}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => void openUrl(SUPPORT_URL).catch(console.error)}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl bg-app-accent px-4 py-3 text-left text-white shadow-[0_8px_20px_rgb(var(--app-accent)/0.34)]"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/18">
+                <Coffee size={17} />
+              </span>
+              <div>
+                <div className="text-sm font-bold leading-tight">
+                  Pagar um café no Ko-fi
+                </div>
+                <div className="text-[11px] text-white/85">
+                  ko-fi.com/zentsy
+                </div>
+              </div>
+            </div>
+            <ExternalLink size={16} className="shrink-0 opacity-90" />
+          </motion.button>
+
+          {/* YouTube Channel Zentsy + GitHub */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => void openUrl(YOUTUBE_URL).catch(console.error)}
+              className="flex items-center gap-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-3 py-2.5 text-left"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white">
+                <PlayCircle size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-app-text-primary">
+                  Canal Zentsy
+                </div>
+                <div className="truncate text-[10px] text-app-text-secondary">
+                  @zentsy
+                </div>
+              </div>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => void openUrl(GITHUB_URL).catch(console.error)}
+              className="flex items-center gap-2.5 rounded-2xl border border-app-border/80 bg-app-bg/85 px-3 py-2.5 text-left"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-app-surface text-app-text-primary">
+                <Github size={16} />
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-app-text-primary">
+                  GitHub
+                </div>
+                <div className="truncate text-[10px] text-app-text-secondary">
+                  Código & Releases
+                </div>
+              </div>
+            </motion.button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. App & Dados */}
+      <section className="space-y-2.5">
+        <h2 className="px-0.5 text-xs font-bold uppercase tracking-[0.12em] text-app-text-secondary">
+          App & Armazenamento
+        </h2>
+
+        <div className="overflow-hidden rounded-2xl border border-app-border/75 bg-app-surface divide-y divide-app-border/60 shadow-sm">
+          {/* Atualizações */}
+          <div className="px-4 py-3.5 space-y-2.5">
+            <button
+              type="button"
+              disabled={isCheckingUpdates || isInstallingUpdate}
+              onClick={() => {
+                if (availableUpdate) {
+                  onOpenUpdateModal();
+                  void onInstallUpdate();
+                } else {
+                  void handleCheckUpdates();
+                }
+              }}
+              className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-60"
+            >
+              <div className="flex items-center gap-2.5">
+                {availableUpdate ? (
+                  <Download size={15} className="text-app-accent" />
+                ) : (
+                  <RefreshCw
+                    size={15}
+                    className={
+                      isCheckingUpdates
+                        ? "animate-spin text-app-accent"
+                        : "text-app-success"
+                    }
+                  />
+                )}
+                <span className="text-sm font-semibold text-app-text-primary">
+                  Atualizações
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                    availableUpdate
+                      ? "bg-app-accent/15 text-app-accent"
+                      : "bg-app-success/15 text-app-success"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      availableUpdate ? "bg-app-accent" : "bg-app-success"
+                    }`}
+                  />
+                  {availableUpdate
+                    ? `Nova v${availableUpdate.version}`
+                    : isCheckingUpdates
+                      ? "Verificando"
+                      : `v${appVersion}`}
+                </span>
+                <ChevronRight size={15} className="text-app-text-secondary" />
+              </div>
+            </button>
+
+            {(updateStatusMessage || updateError) && (
+              <div className="rounded-xl bg-app-bg px-3 py-2 text-[11px] text-app-text-secondary">
+                {updateError || updateStatusMessage}
+              </div>
+            )}
+
+            {isInstallingUpdate && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-app-bg">
+                <motion.div
+                  animate={{ width: `${updateProgressPercent ?? 0}%` }}
+                  className="h-full rounded-full bg-app-accent"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Reativar Tutorial */}
           <button
             type="button"
-            onClick={() => setShowProfilePanel((prev) => !prev)}
+            onClick={() => {
+              resetOnboarding();
+              setStatusModal({
+                isOpen: true,
+                title: "Tutorial reativado",
+                description: "As dicas iniciais voltarão a aparecer.",
+                type: "success",
+              });
+            }}
             className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
           >
             <div className="flex items-center gap-2.5">
-              <Sliders size={15} className="text-app-accent" />
+              <RotateCcw size={15} className="text-app-text-secondary" />
               <span className="text-sm font-semibold text-app-text-primary">
-                Perfil de Tradução
+                Reativar dicas iniciais
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-app-bg px-2.5 py-0.5 font-mono text-[10px] font-semibold text-app-text-secondary">
-                {profileSummary}
-              </span>
-              <ChevronDown
-                size={15}
-                className={`text-app-text-secondary transition-transform duration-200 ${
-                  showProfilePanel ? "rotate-180" : ""
-                }`}
-              />
-            </div>
+            <ChevronRight size={15} className="text-app-text-secondary" />
           </button>
 
-          <AnimatePresence initial={false}>
-            {showProfilePanel && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden"
-              >
-                <div className="border-t border-app-border/60 bg-app-bg/45 px-3.5 py-3">
-                  <TranslationProfilePanel compact />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Aparência — Inline Animated Segmented Switch */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <span className="text-sm font-semibold text-app-text-primary">
-            Aparência
-          </span>
-
-          <div className="grid grid-cols-2 gap-1 rounded-full border border-app-border/75 bg-app-bg p-0.5">
-            {(
-              [
-                { id: "dark-organic" as const, label: "Escuro", icon: Moon },
-                { id: "paper-light" as const, label: "Claro", icon: Sun },
-              ]
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const active = theme === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setTheme(opt.id)}
-                  className={`relative flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
-                    active ? "text-white" : "text-app-text-secondary"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="settings-theme-pill"
-                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-app-accent"
-                    />
-                  )}
-                  <Icon size={12} className="relative z-10" />
-                  <span className="relative z-10">{opt.label}</span>
-                </button>
-              );
-            })}
+          {/* Privacidade local */}
+          <div className="flex items-center gap-2.5 px-4 py-3 text-xs text-app-text-secondary">
+            <ShieldCheck size={15} className="shrink-0 text-app-success" />
+            <span>Suas chaves e capítulos ficam salvos só neste aparelho.</span>
           </div>
-        </div>
 
-        {/* Atualizações */}
-        <div className="px-4 py-3.5 space-y-2.5">
+          {/* Limpar dados */}
           <button
             type="button"
-            disabled={isCheckingUpdates || isInstallingUpdate}
-            onClick={() => {
-              if (availableUpdate) {
-                onOpenUpdateModal();
-                void onInstallUpdate();
-              } else {
-                void handleCheckUpdates();
-              }
-            }}
-            className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-60"
+            onClick={() => setConfirmWipe(true)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
           >
-            <div className="flex items-center gap-2.5">
-              {availableUpdate ? (
-                <Download size={15} className="text-app-accent" />
-              ) : (
-                <RefreshCw
-                  size={15}
-                  className={
-                    isCheckingUpdates
-                      ? "animate-spin text-app-accent"
-                      : "text-app-success"
-                  }
-                />
-              )}
-              <span className="text-sm font-semibold text-app-text-primary">
-                Atualizações
-              </span>
+            <div className="flex items-center gap-2.5 text-rose-500">
+              <Trash2 size={15} />
+              <span className="text-sm font-semibold">Apagar todos os dados</span>
             </div>
-
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-                  availableUpdate
-                    ? "bg-app-accent/15 text-app-accent"
-                    : "bg-app-success/15 text-app-success"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    availableUpdate ? "bg-app-accent" : "bg-app-success"
-                  }`}
-                />
-                {availableUpdate
-                  ? `Nova v${availableUpdate.version}`
-                  : isCheckingUpdates
-                    ? "Verificando"
-                    : `v${appVersion}`}
-              </span>
-              <ChevronRight size={15} className="text-app-text-secondary" />
-            </div>
+            <ChevronRight size={15} className="text-rose-500/75" />
           </button>
-
-          {(updateStatusMessage || updateError) && (
-            <div className="rounded-xl bg-app-bg px-3 py-2 text-[11px] text-app-text-secondary">
-              {updateError || updateStatusMessage}
-            </div>
-          )}
-
-          {isInstallingUpdate && (
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-app-bg">
-              <motion.div
-                animate={{ width: `${updateProgressPercent ?? 0}%` }}
-                className="h-full rounded-full bg-app-accent"
-              />
-            </div>
-          )}
         </div>
-
-        {/* Limpar dados */}
-        <button
-          type="button"
-          onClick={() => setConfirmWipe(true)}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
-        >
-          <div className="flex items-center gap-2.5 text-rose-500">
-            <Trash2 size={15} />
-            <span className="text-sm font-semibold">Limpar dados</span>
-          </div>
-          <ChevronRight size={15} className="text-rose-500/75" />
-        </button>
       </section>
-
-      {/* Subtle Footer Links */}
-      <div className="flex items-center justify-center gap-5 pt-1 text-xs font-medium text-app-text-secondary">
-        <button
-          type="button"
-          onClick={() => void openUrl(GITHUB_URL).catch(console.error)}
-          className="inline-flex items-center gap-1.5 active:text-app-text-primary"
-        >
-          <Github size={13} />
-          <span>GitHub</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void openUrl(SUPPORT_URL).catch(console.error)}
-          className="inline-flex items-center gap-1.5 text-app-accent"
-        >
-          <Heart size={13} />
-          <span>Apoiar</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            resetOnboarding();
-            setStatusModal({
-              isOpen: true,
-              title: "Tutorial reativado",
-              description: "As dicas iniciais voltarão a aparecer.",
-              type: "success",
-            });
-          }}
-          className="inline-flex items-center gap-1.5 active:text-app-text-primary"
-        >
-          <RotateCcw size={13} />
-          <span>Tutorial</span>
-        </button>
-      </div>
 
       <ConfirmModal
         isOpen={confirmWipe}
@@ -855,7 +1004,7 @@ const MobileSettings: React.FC<MobileSettingsProps> = ({
           void handleWipeAll();
         }}
         title="Apagar todos os dados?"
-        description="Remove todos os capítulos, imagens em cache, glossários e chaves salvas neste dispositivo."
+        description="Remove todos os capítulos, imagens salvas, glossários e chaves deste aparelho."
         confirmText="Apagar Tudo"
         variant="destructive"
       />

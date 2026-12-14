@@ -56,7 +56,7 @@ const BLOCK_TYPE_OPTIONS: Array<{
 ];
 
 const SNAP_HEIGHT_VALUE: Record<SheetSnap, string> = {
-  collapsed: "68px",
+  collapsed: "calc(72px + env(safe-area-inset-bottom, 0px))",
   half: "48dvh",
   expanded: "78dvh",
 };

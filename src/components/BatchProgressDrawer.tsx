@@ -65,7 +65,7 @@ const getStatusStamp = (status: BatchRunStatus): StatusStampMeta => {
     case "cooldown":
       return {
         kanji: "待",
-        label: "待 COOLDOWN 429",
+        label: "待 AGUARDANDO",
         sealClass: "bg-amber-600 text-white border-amber-900",
         barClass: "bg-amber-500",
         pulse: true,
@@ -471,14 +471,14 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 font-display text-xs uppercase tracking-wider text-amber-300">
-                  <span>Cooldown Global 429</span>
+                  <span>Pausa automática</span>
                   <span className="border border-amber-500/80 bg-nanquim px-1.5 py-0.5 font-mono text-xs font-bold text-amber-400">
                     {formatCountdown(cooldownRemainingSec)}
                   </span>
                 </div>
                 <p className="mt-0.5 font-mono text-[11px] leading-snug text-app-text-primary">
                   {snapshot.cooldownReason ||
-                    "Limite temporário detectado. A fila aguarda automaticamente antes de disparar novas páginas."}
+                    "A IA pediu um intervalo curto. A fila continua sozinha assim que o tempo acabar."}
                 </p>
               </div>
             </div>
@@ -511,8 +511,8 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="font-pixel text-[10px] font-bold uppercase tracking-widest text-app-text-primary">
                   {snapshot.fatalError
-                    ? `INTERRUPÇÃO DE SEGURANÇA // ${snapshot.fatalError.code}`
-                    : "LOTE PAUSADO // CHECKPOINTS PRESERVADOS"}
+                    ? "TRADUÇÃO INTERROMPIDA"
+                    : "LOTE PAUSADO · PROGRESSO SALVO"}
                 </div>
                 <p className="mt-1 font-mono text-xs leading-relaxed text-app-text-primary">
                   {snapshot.fatalError?.message || snapshot.pauseReason}
@@ -583,17 +583,17 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
           </div>
           <div
             className="border border-app-border bg-app-surface p-2 text-center"
-            title="Workers ativos / limite adaptativo AIMD atual vs alvo"
+            title="Páginas traduzindo ao mesmo tempo"
           >
             <span className="flex items-center justify-center gap-0.5 font-pixel text-[8px] uppercase text-app-text-secondary">
               <Activity className="h-2.5 w-2.5 text-app-accent" />
-              Workers
+              Ritmo
             </span>
             <span className="mt-0.5 block font-mono text-xs font-bold leading-tight text-app-text-primary">
               {snapshot.currentConcurrency}/{snapshot.targetConcurrency}×
             </span>
             <span className="block font-pixel text-[8px] text-app-text-secondary">
-              ({snapshot.activeWorkers} atv)
+              ({snapshot.activeWorkers} ativas)
             </span>
           </div>
           <div className="border border-app-border bg-app-surface p-2 text-center">

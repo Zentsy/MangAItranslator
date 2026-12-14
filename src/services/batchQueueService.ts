@@ -46,7 +46,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
         modeIntervalMs: { safe: 350, fast: 200, ultra: 150 },
         supportsUltra: true,
         notes: [
-          "Modo Tier Pago (Tier 1+) ativo: libera até 5 workers simultâneos com controle AIMD automático.",
+          "Conta paga ativa: traduz até 5 páginas ao mesmo tempo ajustando o ritmo sozinho.",
         ],
       };
     }
@@ -59,7 +59,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
       modeIntervalMs: { safe: 1500, fast: 900, ultra: 500 },
       supportsUltra: true,
       notes: [
-        "Gemini Free Tier possui limites de RPM/RPD mais curtos. Se houver 429, o motor reduz a concorrência automaticamente (AIMD).",
+        "No plano grátis do Gemini o limite é mais apertado. Se a IA pedir calma, o app reduz o ritmo sozinho.",
       ],
     };
   }
@@ -73,8 +73,8 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
       modeIntervalMs: { safe: 1200, fast: 800, ultra: 500 },
       supportsUltra: true,
       notes: [
-        "O uso via conta ChatGPT compartilha a janela de 5 horas do plano Plus/Pro e o teto semanal de apps conectados.",
-        "Se atingir USAGE_LIMIT_EXCEEDED, o lote pausa imediatamente preservando todas as páginas já traduzidas.",
+        "Usa o limite normal da sua conta ChatGPT Plus/Pro.",
+        "Se bater o limite da conta, o app pausa na hora sem perder nada do que já traduziu.",
       ],
     };
   }
@@ -89,8 +89,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
       modeIntervalMs: { safe: 0, fast: 0, ultra: 0 },
       supportsUltra: false,
       notes: [
-        `${providerLabel} roda na sua GPU/VRAM local: requisições paralelas competem pela mesma memória de vídeo e reduzem o throughput.`,
-        "A concorrência permanece travada em 1× para máxima estabilidade e continuidade narrativa exata.",
+        `${providerLabel} roda direto no seu PC: traduzir uma página por vez evita travar sua placa de vídeo.`,
       ],
     };
   }
@@ -105,7 +104,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
       supportsUltra: true,
       maxBase64Bytes: 3_600_000,
       notes: [
-        "Groq possui limite rigoroso de TPM (tokens por minuto) e payload máximo de imagem (~4 MB; compressão adaptativa para 3,6 MB ativa).",
+        "No Groq o limite por minuto é mais curto e imagens grandes são otimizadas automaticamente antes de enviar.",
       ],
     };
   }
@@ -127,8 +126,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
       supportsUltra: false,
       rpdWarningThreshold: 50,
       notes: [
-        "Modelos gratuitos do OpenRouter (:free / Auto Grátis) costumam limitar a ~20 RPM e ~50 requisições por dia (RPD).",
-        "Concorrência máxima limitada a 2× para evitar esgotar a fila pública gratuita.",
+        "Modelos grátis do OpenRouter têm limite diário menor (~50 páginas/dia). Mantemos até 2 páginas por vez para evitar bloqueios.",
       ],
     };
   }
@@ -141,7 +139,7 @@ export function getProviderRateProfile(params: ProviderRateProfileParams): Provi
     modeIntervalMs: { safe: 400, fast: 250, ultra: 150 },
     supportsUltra: true,
     notes: [
-      "OpenRouter (modelo pago/manual): suporta paralelismo ULTRA de até 5× com adaptação AIMD a limites de provedor.",
+      "OpenRouter pago: traduz até 5 páginas ao mesmo tempo ajustando a velocidade automaticamente.",
     ],
   };
 }

@@ -380,6 +380,105 @@ function patchBuildGradleKts(originalContent) {
   return content;
 }
 
+function findFileRecursive(dir, targetName) {
+  if (!fs.existsSync(dir)) return null;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const nested = findFileRecursive(full, targetName);
+      if (nested) return nested;
+    } else if (entry.name === targetName) {
+      return full;
+    }
+  }
+  return null;
+}
+
+function patchMainActivityInsets(androidDir) {
+  const javaRoot = path.join(androidDir, "app", "src", "main", "java");
+  const mainActivityPath = findFileRecursive(javaRoot, "MainActivity.kt");
+  if (!mainActivityPath) {
+    console.warn(`[configure-android-signing] WARNING: MainActivity.kt not found under ${javaRoot}`);
+    return;
+  }
+
+  const original = fs.readFileSync(mainActivityPath, "utf8");
+  if (original.includes("setOnApplyWindowInsetsListener")) {
+    console.log(`[configure-android-signing] ${mainActivityPath} already handles WindowInsets.`);
+    return;
+  }
+
+  const pkgMatch = /^\s*package\s+([\w.]+)/m.exec(original);
+  const pkgLine = pkgMatch ? `package ${pkgMatch[1]}` : "package com.levib.mangaitranslator";
+
+  const patched = [
+    pkgLine,
+    "",
+    "import android.graphics.Color",
+    "import android.os.Bundle",
+    "import android.view.View",
+    "import androidx.core.view.ViewCompat",
+    "import androidx.core.view.WindowInsetsCompat",
+    "",
+    "class MainActivity : TauriActivity() {",
+    "  override fun onCreate(savedInstanceState: Bundle?) {",
+    "    super.onCreate(savedInstanceState)",
+    "    val contentView = findViewById<View>(android.R.id.content)",
+    '    contentView.setBackgroundColor(Color.parseColor("#181A22"))',
+    "    ViewCompat.setOnApplyWindowInsetsListener(contentView) { view, windowInsets ->",
+    "      val insets = windowInsets.getInsets(",
+    "        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()",
+    "      )",
+    "      view.setPadding(insets.left, insets.top, insets.right, insets.bottom)",
+    "      WindowInsetsCompat.CONSUMED",
+    "    }",
+    "    ViewCompat.requestApplyInsets(contentView)",
+    "  }",
+    "}",
+    "",
+  ].join("\n");
+
+  fs.writeFileSync(mainActivityPath, patched, "utf8");
+  console.log(`[configure-android-signing] Patched ${mainActivityPath} with systemBars + IME WindowInsets padding.`);
+}
+
+function patchAndroidVersionCode(androidDir) {
+  const explicitCode = Number(process.env.ANDROID_VERSION_CODE || "");
+  const runNumber = Number(process.env.GITHUB_RUN_NUMBER || "");
+  const computedCode =
+    Number.isInteger(explicitCode) && explicitCode > 0
+      ? explicitCode
+      : Number.isInteger(runNumber) && runNumber > 0
+        ? 50000 + runNumber
+        : null;
+
+  if (!computedCode) {
+    return;
+  }
+
+  const tauriPropsPath = path.join(androidDir, "app", "tauri.properties");
+  if (!fs.existsSync(tauriPropsPath)) {
+    console.warn(`[configure-android-signing] WARNING: ${tauriPropsPath} not found; skipping versionCode bump.`);
+    return;
+  }
+
+  const original = fs.readFileSync(tauriPropsPath, "utf8");
+  let updated;
+  if (/^\s*tauri\.android\.versionCode\s*=/m.test(original)) {
+    updated = original.replace(
+      /^\s*tauri\.android\.versionCode\s*=.*$/m,
+      `tauri.android.versionCode=${computedCode}`,
+    );
+  } else {
+    const suffix = original.endsWith("\n") ? "" : "\n";
+    updated = `${original}${suffix}tauri.android.versionCode=${computedCode}\n`;
+  }
+
+  fs.writeFileSync(tauriPropsPath, updated, "utf8");
+  console.log(`[configure-android-signing] Set tauri.android.versionCode=${computedCode} in ${tauriPropsPath}.`);
+}
+
 function main() {
   const { validateOnly, androidDir } = parseArgs(process.argv.slice(2));
   const secrets = validateSecrets(process.env);
@@ -420,6 +519,9 @@ function main() {
   } else {
     console.log(`[configure-android-signing] ${gradlePath} already configured (no changes needed).`);
   }
+
+  patchMainActivityInsets(androidDir);
+  patchAndroidVersionCode(androidDir);
 
   console.log(`[configure-android-signing] Wrote keystore to ${keystorePath}`);
   console.log(`[configure-android-signing] Wrote properties to ${propertiesPath}`);
