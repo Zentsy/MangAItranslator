@@ -141,6 +141,7 @@ jobs:
 
           echo "Verifying APK signature: $target_apk"
           apksigner verify --verbose "$target_apk"
+          aapt2 dump badging "$target_apk" | head -n 3
 
           mkdir -p dist-android
           cp "$target_apk" "dist-android/MangAI-Translator-android-arm64-v8a.apk"

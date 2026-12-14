@@ -443,40 +443,45 @@ function patchMainActivityInsets(androidDir) {
   console.log(`[configure-android-signing] Patched ${mainActivityPath} with systemBars + IME WindowInsets padding.`);
 }
 
-function patchAndroidVersionCode(androidDir) {
+function patchAndroidVersionCode() {
   const explicitCode = Number(process.env.ANDROID_VERSION_CODE || "");
   const runNumber = Number(process.env.GITHUB_RUN_NUMBER || "");
+  if (
+    !(Number.isInteger(explicitCode) && explicitCode > 0) &&
+    !(Number.isInteger(runNumber) && runNumber > 0)
+  ) {
+    return;
+  }
+
+  const tauriConfPath = path.resolve(process.cwd(), "src-tauri", "tauri.conf.json");
+  if (!fs.existsSync(tauriConfPath)) {
+    fail(`Expected Tauri config not found at ${tauriConfPath}`);
+  }
+
+  const config = JSON.parse(fs.readFileSync(tauriConfPath, "utf8"));
+  const versionStr = String(config.version || "0.5.0");
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(versionStr);
+  const baseCode = match
+    ? Number(match[1]) * 1_000_000 + Number(match[2]) * 1_000 + Number(match[3])
+    : 5000;
+
   const computedCode =
     Number.isInteger(explicitCode) && explicitCode > 0
       ? explicitCode
-      : Number.isInteger(runNumber) && runNumber > 0
-        ? 50000 + runNumber
-        : null;
+      : baseCode + (runNumber % 999) + 1;
 
-  if (!computedCode) {
-    return;
+  if (!config.bundle || typeof config.bundle !== "object") {
+    config.bundle = {};
   }
-
-  const tauriPropsPath = path.join(androidDir, "app", "tauri.properties");
-  if (!fs.existsSync(tauriPropsPath)) {
-    console.warn(`[configure-android-signing] WARNING: ${tauriPropsPath} not found; skipping versionCode bump.`);
-    return;
+  if (!config.bundle.android || typeof config.bundle.android !== "object") {
+    config.bundle.android = {};
   }
+  config.bundle.android.versionCode = computedCode;
 
-  const original = fs.readFileSync(tauriPropsPath, "utf8");
-  let updated;
-  if (/^\s*tauri\.android\.versionCode\s*=/m.test(original)) {
-    updated = original.replace(
-      /^\s*tauri\.android\.versionCode\s*=.*$/m,
-      `tauri.android.versionCode=${computedCode}`,
-    );
-  } else {
-    const suffix = original.endsWith("\n") ? "" : "\n";
-    updated = `${original}${suffix}tauri.android.versionCode=${computedCode}\n`;
-  }
-
-  fs.writeFileSync(tauriPropsPath, updated, "utf8");
-  console.log(`[configure-android-signing] Set tauri.android.versionCode=${computedCode} in ${tauriPropsPath}.`);
+  fs.writeFileSync(tauriConfPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  console.log(
+    `[configure-android-signing] Set bundle.android.versionCode=${computedCode} in ${tauriConfPath} (version=${versionStr}).`,
+  );
 }
 
 function main() {
@@ -521,7 +526,7 @@ function main() {
   }
 
   patchMainActivityInsets(androidDir);
-  patchAndroidVersionCode(androidDir);
+  patchAndroidVersionCode();
 
   console.log(`[configure-android-signing] Wrote keystore to ${keystorePath}`);
   console.log(`[configure-android-signing] Wrote properties to ${propertiesPath}`);
