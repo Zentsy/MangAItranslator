@@ -241,7 +241,8 @@ jobs:
               const j = JSON.parse(fs.readFileSync(p, "utf8"));
               j.platforms = j.platforms || {};
               j.platforms["android-aarch64"] = {
-                url: `https://github.com/Zentsy/MangAItranslator/releases/download/${process.env.TAG}/MangAI-Translator-android-arm64-v8a.apk`
+                url: `https://github.com/Zentsy/MangAItranslator/releases/download/${process.env.TAG}/MangAI-Translator-android-arm64-v8a.apk`,
+                signature: ""
               };
               fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
             '
