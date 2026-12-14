@@ -14,7 +14,10 @@ export const LINKS = {
   repo: "https://github.com/Zentsy/MangAItranslator",
   latest: "https://github.com/Zentsy/MangAItranslator/releases/latest",
   downloadDirect:
-    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.4.5/MangAI.Translator_0.4.5_x64-setup.exe",
+    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.5.0/MangAI.Translator_0.5.0_x64-setup.exe",
+  androidDownloadDirect:
+    "https://github.com/Zentsy/MangAItranslator/releases/download/v0.5.0/MangAI-Translator-android-arm64-v8a.apk",
+  v050: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.5.0",
   v045: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5",
   v042: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.2",
   v041: "https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.1",
@@ -27,18 +30,21 @@ export const LINKS = {
 
 export type DownloadInfo = {
   downloadUrl: string;
+  androidDownloadUrl: string;
   version: string;
 };
 
 export const DownloadContext = createContext<DownloadInfo>({
   downloadUrl: LINKS.downloadDirect,
-  version: "v0.4.5",
+  androidDownloadUrl: LINKS.androidDownloadDirect,
+  version: "v0.5.0",
 });
 
 export function DownloadProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<DownloadInfo>({
     downloadUrl: LINKS.downloadDirect,
-    version: "v0.4.5",
+    androidDownloadUrl: LINKS.androidDownloadDirect,
+    version: "v0.5.0",
   });
 
   useEffect(() => {
@@ -50,12 +56,15 @@ export function DownloadProvider({ children }: { children: ReactNode }) {
           (a: { name?: string; browser_download_url?: string }) =>
             typeof a.name === "string" && a.name.endsWith(".exe") && !a.name.endsWith(".sig")
         );
-        if (exe?.browser_download_url) {
-          setInfo({
-            downloadUrl: exe.browser_download_url,
-            version: data.tag_name || "v0.4.5",
-          });
-        }
+        const apk = data.assets?.find(
+          (a: { name?: string; browser_download_url?: string }) =>
+            typeof a.name === "string" && a.name.endsWith(".apk")
+        );
+        setInfo((prev) => ({
+          downloadUrl: exe?.browser_download_url || prev.downloadUrl,
+          androidDownloadUrl: apk?.browser_download_url || prev.androidDownloadUrl,
+          version: data.tag_name || prev.version,
+        }));
       })
       .catch(() => {});
   }, []);
@@ -121,6 +130,24 @@ export const SHOTS: Shot[] = [
     file: "tema-claro.png",
     caption: "interface editorial diurna",
     jp: "白",
+  },
+  {
+    src: SHOT("mobile_inicio.png"),
+    file: "android-inicio.png",
+    caption: "app Android · Kissa Noturno",
+    jp: "携帯",
+  },
+  {
+    src: SHOT("mobile_ajustes.png"),
+    file: "android-ajustes.png",
+    caption: "Android · nuvem & tema claro",
+    jp: "設定",
+  },
+  {
+    src: SHOT("feedback.png"),
+    file: "feedback.png",
+    caption: "canal de feedback sem login",
+    jp: "声",
   },
 ];
 
@@ -251,6 +278,18 @@ export const MODELS = [
 
 export const CHANGELOG = [
   {
+    title: "App Android Oficial (APK arm64-v8a)",
+    desc: "Interface mobile dedicada nos temas Kissa Noturno e Papel Claro, barra inferior flutuante, guia de 4 passos, swipe para virar páginas, slider com prévia em miniatura, zoom livre e atualização direta pelo app.",
+  },
+  {
+    title: "Importação .CBZ / .ZIP & Pacote .mangai (PC ↔ Celular)",
+    desc: "Abra capítulos compactados direto no app e compartilhe projetos completos (imagens, traduções e glossário) entre Windows e Android em um único arquivo.",
+  },
+  {
+    title: "Canal de Feedback Anônimo (Desktop & Android)",
+    desc: "Relate bugs, sugira ideias ou envie feedback direto de dentro do app sem precisar fazer login no GitHub.",
+  },
+  {
     title: "Modo ULTRA de Tradução em Lote (100+ Páginas & Webtoons)",
     desc: "Escolha Não Traduzidas, Todas, Intervalo personalizado ou Próximas N com perfis Seguro/Rápido/ULTRA, controle adaptativo AIMD para 429, auto-fatiamento de Webtoons longos, Pausar/Retomar/Cancelar e Reprocessar Falhas.",
   },
@@ -314,41 +353,44 @@ export const CHANGELOG = [
 
 export const ROADMAP = [
   {
-    title: "Ciclo Ativo: Fase v0.5.0",
+    title: "Próximo Ciclo: v0.6.0",
     jp: "次の改善",
     tone: "ink" as const,
     items: [
-      "App Android Oficial — traduza e revise mangás direto no celular",
-      "Typesetter Helper Visual com fontes de mangá embutidas",
-      "Dicionário interativo de Onomatopeias e SFX japonesas (擬音語・擬態語)",
-      "Pacote de Projeto .mangai para intercâmbio entre equipes de scanlation",
-      "Detecção local de coordenadas de balões via WebAssembly (WASM)",
+      "Integração com agregadores de mangá (puxar páginas direto para traduzir)",
+      "Modos de leitura mobile (horizontal paginado e rolagem vertical contínua)",
+      "Importação e exportação de glossários em CSV/JSON",
     ],
   },
   {
-    title: "Futuro v1.0.0",
-    jp: "未来",
+    title: "Em Seguida: v0.7.0",
+    jp: "吹き出し",
     tone: "paper" as const,
     items: [
-      "Code signing no Windows — adeus, aviso do SmartScreen",
-      "Leitura direto da fonte via extensões, no espírito do Mihon",
-      "Multiplataforma oficial: instaladores nativos para Linux e macOS",
-      "Tradução 100% offline com runtime e modelos locais embarcados",
+      "Detecção automática de balões de fala na página",
+      "Limpeza e redraw assistido por IA dentro dos balões",
+      "Pré-visualização de typesetting com fontes clássicas de mangá",
     ],
   },
   {
-    title: "Em pesquisa",
-    jp: "研究中",
+    title: "Visão v1.0.0",
+    jp: "未来",
     tone: "ghost" as const,
     items: [
-      "Limpeza inteligente de balões e redraw automático assistido",
-      "Importação e exportação de glossários em CSV/JSON",
-      "Personalização tipográfica no editor · abra uma issue no GitHub",
+      "Code signing no Windows — adeus, aviso do SmartScreen",
+      "Multiplataforma oficial: instaladores nativos para Linux e macOS",
+      "Tradução 100% offline com runtime e modelos locais embarcados",
     ],
   },
 ];
 
 export const TICKER: { t: string; brush?: boolean }[] = [
+  { t: "App Android Oficial" },
+  { t: "携帯", brush: true },
+  { t: "Pacotes .CBZ & .mangai" },
+  { t: "巻", brush: true },
+  { t: "Feedback Sem Login" },
+  { t: "声", brush: true },
   { t: "Modo ULTRA 100+" },
   { t: "雷", brush: true },
   { t: "ChatGPT (Plano OAuth)" },

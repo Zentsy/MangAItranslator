@@ -9,14 +9,14 @@ import {
 } from "../icons";
 
 export function Download() {
-  const { downloadUrl, version } = useDownloadInfo();
+  const { downloadUrl, androidDownloadUrl, version } = useDownloadInfo();
   const specs = [
     { k: "versão", v: `${version} · beta público` },
-    { k: "plataforma", v: "Windows x64 (instalador)" },
-    { k: "stack", v: "Tauri · Rust · React" },
+    { k: "plataformas", v: "Windows x64 (.exe) & Android (.apk)" },
+    { k: "stack", v: "Tauri v2 · Rust · React" },
     { k: "licença", v: "MIT — open source" },
-    { k: "atualização", v: "automática, pelo próprio app" },
-    { k: "segurança", v: "API keys no keyring do SO" },
+    { k: "atualização", v: "automática no Windows e Android" },
+    { k: "segurança", v: "chaves criptografadas no aparelho" },
   ];
 
   return (
@@ -49,14 +49,22 @@ export function Download() {
                     href={downloadUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex items-center justify-center gap-3 border-[3px] border-paper bg-verm px-8 py-5 font-display text-2xl tracking-wide text-paper shadow-[8px_8px_0_var(--color-paper)] transition-all duration-200 hover:-translate-y-1 hover:bg-verm2 active:translate-y-0 active:shadow-none"
+                    className="group flex items-center justify-center gap-3 border-[3px] border-paper bg-verm px-7 py-4 font-display text-xl tracking-wide text-paper shadow-[7px_7px_0_var(--color-paper)] transition-all duration-200 hover:-translate-y-1 hover:bg-verm2 active:translate-y-0 active:shadow-none"
                   >
-                    <IconWindows className="h-6 w-6" />
-                    BAIXAR WINDOWS x64
+                    <IconWindows className="h-5 w-5" />
+                    WINDOWS x64
+                  </a>
+                  <a
+                    href={androidDownloadUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-3 border-[3px] border-paper bg-paper px-7 py-4 font-display text-xl tracking-wide text-ink shadow-[7px_7px_0_var(--color-verm)] transition-all duration-200 hover:-translate-y-1 active:translate-y-0 active:shadow-none"
+                  >
+                    ANDROID APK
                   </a>
                   <div className="flex gap-3">
                     <a
-                      href={LINKS.v030}
+                      href={LINKS.latest}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-2 border-[3px] border-paper px-4 py-3 font-pixel text-sm text-paper transition-colors duration-200 hover:bg-paper hover:text-ink"
@@ -76,7 +84,7 @@ export function Download() {
                   </div>
                 </div>
                 <p className="mt-4 font-pixel text-xs text-paper/50">
-                  {version} · instalador .exe · sem conta, sem telemetria escondida
+                  {version} · instalador .exe & APK arm64 · sem conta, sem telemetria escondida
                 </p>
               </div>
 
