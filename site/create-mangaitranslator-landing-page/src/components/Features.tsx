@@ -40,7 +40,7 @@ function BatchMonitor() {
           <span className="text-verm">5× RAJADA</span>
         </p>
         <p className="font-pixel text-xs text-paper/50">
-          AIMD anti-429 · ETA 00:{String(eta).padStart(2, "0")}
+          ritmo automático · ETA 00:{String(eta).padStart(2, "0")}
         </p>
       </div>
 
@@ -97,7 +97,7 @@ function BatchMonitor() {
       </ul>
 
       <p className="mt-4 font-pixel text-[11px] text-paper/50">
-        glossário: 42 termos · webtoon auto-slice · SQLite WAL · pausar/retomar a qualquer hora
+        glossário: 42 termos · fatiamento de webtoons · salva cada página na hora · pausar/retomar
       </p>
     </div>
   );
