@@ -176,62 +176,66 @@ export default function Opening() {
               </a>
             </div>
             <p className="mt-4 font-pixel text-xs text-ink/55">
-              grátis · sem conta · suas chaves ficam no keyring do seu SO
+              grátis · sem conta · suas chaves ficam salvas só no seu aparelho
             </p>
           </Reveal>
 
           {/* carimbo hanko */}
           <div className="stamp pointer-events-none absolute right-0 top-14 hidden select-none border-[3px] border-verm px-4 py-3 text-verm sm:block lg:-right-10 [border-style:double] [border-width:6px]">
-            <span className="block font-display text-2xl leading-none">v0.4.5</span>
+            <span className="block font-display text-2xl leading-none">{version}</span>
             <span className="mt-1 block font-pixel text-[10px] tracking-widest">BETA · 試験版</span>
           </div>
         </div>
 
-        {/* coluna direita — composição de painéis */}
+        {/* coluna direita — composição de painéis (Desktop + Android) */}
         <div className="relative min-h-[540px] lg:col-span-5 lg:min-h-0">
-          <div className="relative mx-auto max-w-[480px]">
-            {/* painel de trás: batch */}
-            <Reveal delay={200} className="absolute right-0 top-10 w-[76%]">
+          <div className="relative mx-auto max-w-[500px] pb-16 sm:pb-12">
+            {/* painel principal: desktop */}
+            <Reveal delay={100} className="relative z-10 w-[90%]">
               <figure
-                className="rotate-[6deg] border-[3px] border-ink bg-ink p-2 shadow-[10px_10px_0_rgba(27,24,29,0.18)] transition-transform duration-500 hover:rotate-[3deg]"
-                style={layer(16, 10)}
+                className="-rotate-2 border-[3px] border-ink bg-ink p-2 shadow-[12px_12px_0_var(--color-verm)] transition-transform duration-500 hover:rotate-0"
+                style={layer(-8, 6)}
               >
                 <img
-                  src={SHOT("batch.png")}
-                  alt="Fila de tradução em lote do MangAI Translator"
-                  loading="eager"
-                  className="aspect-[16/10] w-full border-2 border-paper/20 object-cover object-top"
-                />
-                <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/70">
-                  <span>batch.png — modo ULTRA 100+</span>
-                  <span className="text-verm">雷</span>
-                </figcaption>
-              </figure>
-            </Reveal>
-
-            {/* painel da frente: editor */}
-            <Reveal delay={100} className="relative z-10 w-[92%]">
-              <figure className="-rotate-2 border-[3px] border-ink bg-ink p-2 shadow-[12px_12px_0_var(--color-verm)] transition-transform duration-500 hover:rotate-0">
-                <img
                   src={SHOT("editor.png")}
-                  alt="Editor do MangAI Translator com revisão de blocos"
+                  alt="MangAI Translator no Windows — editor lado a lado"
                   loading="eager"
                   className="aspect-[16/11] w-full border-2 border-paper/20 object-cover object-top"
                 />
                 <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/70">
-                  <span>editor.png — o coração do app</span>
+                  <span>windows · editor lado a lado</span>
                   <span className="text-verm">編集</span>
                 </figcaption>
               </figure>
             </Reveal>
 
+            {/* painel sobreposto: android */}
+            <Reveal delay={220} className="absolute -bottom-2 right-0 z-20 w-[41%] sm:w-[40%]">
+              <figure
+                className="rotate-[4deg] rounded-[18px] border-[3px] border-ink bg-ink p-2 shadow-[10px_10px_0_var(--color-ink)] transition-transform duration-500 hover:rotate-[1deg]"
+                style={layer(16, 12)}
+              >
+                <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-paper/25" />
+                <img
+                  src={SHOT("mobile_inicio.png")}
+                  alt="MangAI Translator no Android — leitura e tradução no celular"
+                  loading="eager"
+                  className="aspect-[9/17] w-full rounded-[10px] border-2 border-paper/20 object-cover object-top"
+                />
+                <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/75">
+                  <span>android · apk</span>
+                  <span className="text-verm">携帯</span>
+                </figcaption>
+              </figure>
+            </Reveal>
+
             {/* balão de fala */}
-            <Reveal delay={420} className="absolute -left-4 bottom-16 z-20 sm:-left-12">
+            <Reveal delay={420} className="absolute -left-2 bottom-4 z-30 sm:-left-10 sm:bottom-8">
               <div
                 className="relative -rotate-3 border-[3px] border-ink bg-paper px-4 py-3 font-pixel text-sm shadow-[5px_5px_0_var(--color-ink)]"
                 style={layer(-14, 8)}
               >
-                glossário injetado no prompt<span className="caret text-verm">▌</span>
+                no PC e no celular<span className="caret text-verm">▌</span>
                 <span className="absolute -bottom-[13px] left-8 h-5 w-5 rotate-45 border-b-[3px] border-r-[3px] border-ink bg-paper" />
               </div>
             </Reveal>
