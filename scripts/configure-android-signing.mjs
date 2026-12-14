@@ -443,6 +443,20 @@ function patchMainActivityInsets(androidDir) {
   console.log(`[configure-android-signing] Patched ${mainActivityPath} with systemBars + IME WindowInsets padding.`);
 }
 
+function copyAndroidIcons(androidDir) {
+  const iconsSrc = path.resolve(process.cwd(), "src-tauri", "icons", "android");
+  const resDest = path.join(androidDir, "app", "src", "main", "res");
+
+  if (!fs.existsSync(iconsSrc)) {
+    console.warn(`[configure-android-signing] WARNING: Android icons folder not found at ${iconsSrc}`);
+    return;
+  }
+
+  fs.mkdirSync(resDest, { recursive: true });
+  fs.cpSync(iconsSrc, resDest, { recursive: true, force: true });
+  console.log(`[configure-android-signing] Copied custom MangAI Android icons from ${iconsSrc} to ${resDest}.`);
+}
+
 function patchAndroidVersionCode() {
   const explicitCode = Number(process.env.ANDROID_VERSION_CODE || "");
   const runNumber = Number(process.env.GITHUB_RUN_NUMBER || "");
@@ -526,6 +540,7 @@ function main() {
   }
 
   patchMainActivityInsets(androidDir);
+  copyAndroidIcons(androidDir);
   patchAndroidVersionCode();
 
   console.log(`[configure-android-signing] Wrote keystore to ${keystorePath}`);

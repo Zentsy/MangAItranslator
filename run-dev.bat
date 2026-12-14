@@ -1,16 +1,24 @@
 @echo off
 title MangAI Translator - Dev Runner
-echo [1/3] Verificando dependencias do Frontend...
-call npm install
+cd /d "%~dp0"
+set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+
+if not exist "node_modules" (
+  echo [1/2] Instalando dependencias do Frontend...
+  call npm ci
+) else (
+  echo [1/2] Dependencias prontas.
+)
 
 echo.
-echo [2/3] Iniciando o ambiente de desenvolvimento Tauri...
-echo O app abrira em alguns instantes.
-echo Se for a primeira vez, a compilacao do Rust pode demorar alguns minutos.
+echo [2/2] Iniciando o MangAI Translator (Tauri Dev)...
+echo A janela do app abrira em instantes.
 echo.
 
-call npm run tauri dev
+call npx tauri dev
 
-echo.
-echo [3/3] App encerrado.
-pause
+if errorlevel 1 (
+  echo.
+  echo [ERRO] O ambiente encerrou com falha. Veja a mensagem acima.
+  pause
+)
