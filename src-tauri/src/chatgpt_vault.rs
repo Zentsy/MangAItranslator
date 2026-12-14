@@ -1,21 +1,24 @@
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use keyring::Entry;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
-use std::fs::{self, File};
+use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const KEYRING_SERVICE: &str = "MangAI Translator";
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const KEYRING_MASTER_KEY_ACCOUNT: &str = "chatgpt_oauth_master_key";
 const HOST_ID_FILE_NAME: &str = "chatgpt-host.json";
 const VAULT_FILE_NAME: &str = "chatgpt-auth.enc.json";
-const VAULT_ENVELOPE_VERSION: u32 = 1;
-const VAULT_ALGORITHM: &str = "AES-256-GCM";
+pub(crate) const VAULT_ENVELOPE_VERSION: u32 = 1;
+pub(crate) const VAULT_ALGORITHM: &str = "AES-256-GCM";
 const HOST_FILE_VERSION: u32 = 1;
 
 static VAULT_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -31,10 +34,10 @@ struct HostIdFile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct EncryptedVaultEnvelope {
-    version: u32,
-    alg: String,
-    data: String,
+pub(crate) struct EncryptedVaultEnvelope {
+    pub version: u32,
+    pub alg: String,
+    pub data: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -194,7 +197,7 @@ impl VaultData {
     }
 }
 
-fn encode_hex_lower(bytes: &[u8]) -> String {
+pub(crate) fn encode_hex_lower(bytes: &[u8]) -> String {
     const HEX_CHARS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for &byte in bytes {
@@ -204,7 +207,7 @@ fn encode_hex_lower(bytes: &[u8]) -> String {
     out
 }
 
-fn decode_hex_32(hex: &str) -> Result<[u8; 32], String> {
+pub(crate) fn decode_hex_32(hex: &str) -> Result<[u8; 32], String> {
     let trimmed = hex.trim();
     if trimmed.len() != 64 {
         return Err(format!(
@@ -233,6 +236,14 @@ fn hex_nibble(byte: u8) -> Result<u8, String> {
 }
 
 fn write_file_atomic(target: &Path, content: &[u8]) -> Result<(), String> {
+    write_file_atomic_with_mode(target, content, false)
+}
+
+pub(crate) fn write_file_atomic_secure(target: &Path, content: &[u8]) -> Result<(), String> {
+    write_file_atomic_with_mode(target, content, true)
+}
+
+fn write_file_atomic_with_mode(target: &Path, content: &[u8], restrict_permissions: bool) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Falha ao criar diretório de configuração: {}", e))?;
     }
@@ -244,10 +255,31 @@ fn write_file_atomic(target: &Path, content: &[u8]) -> Result<(), String> {
     let tmp_path = target.with_file_name(format!("{}.{}.tmp", file_name, Uuid::new_v4()));
 
     {
-        let mut file = File::create(&tmp_path)
-            .map_err(|e| format!("Falha ao criar arquivo temporário do cofre: {}", e))?;
+        #[cfg(unix)]
+        let mut file = {
+            use std::os::unix::fs::OpenOptionsExt;
+            let mut opts = fs::OpenOptions::new();
+            opts.write(true).create(true).truncate(true);
+            if restrict_permissions {
+                opts.mode(0o600);
+            }
+            opts.open(&tmp_path)
+                .map_err(|e| format!("Falha ao criar arquivo temporário do cofre: {}", e))?
+        };
+        #[cfg(not(unix))]
+        let mut file = {
+            let _ = restrict_permissions;
+            fs::File::create(&tmp_path)
+                .map_err(|e| format!("Falha ao criar arquivo temporário do cofre: {}", e))?
+        };
         file.write_all(content)
             .map_err(|e| format!("Falha ao gravar dados temporários do cofre: {}", e))?;
+        #[cfg(unix)]
+        if restrict_permissions {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(0o600))
+                .map_err(|e| format!("Falha ao aplicar permissões 0600 no cofre: {}", e))?;
+        }
         file.sync_all()
             .map_err(|e| format!("Falha ao sincronizar arquivo temporário do cofre: {}", e))?;
     }
@@ -335,12 +367,14 @@ fn host_id_file_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(config_dir(app)?.join(HOST_ID_FILE_NAME))
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn keyring_master_key_entry() -> Result<Entry, String> {
     Entry::new(KEYRING_SERVICE, KEYRING_MASTER_KEY_ACCOUNT)
         .map_err(|e| format!("Falha ao acessar chaveiro do sistema: {}", e))
 }
 
-fn get_existing_master_key() -> Result<Option<[u8; 32]>, String> {
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn get_existing_master_key(_app: &AppHandle) -> Result<Option<[u8; 32]>, String> {
     let entry = keyring_master_key_entry()?;
     match entry.get_password() {
         Ok(hex) => Ok(Some(decode_hex_32(&hex)?)),
@@ -349,8 +383,9 @@ fn get_existing_master_key() -> Result<Option<[u8; 32]>, String> {
     }
 }
 
-fn get_or_create_master_key() -> Result<[u8; 32], String> {
-    if let Some(existing) = get_existing_master_key()? {
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn get_or_create_master_key(app: &AppHandle) -> Result<[u8; 32], String> {
+    if let Some(existing) = get_existing_master_key(app)? {
         return Ok(existing);
     }
 
@@ -366,6 +401,16 @@ fn get_or_create_master_key() -> Result<[u8; 32], String> {
         .map_err(|e| format!("Falha ao gravar chave mestra no chaveiro do sistema: {}", e))?;
 
     Ok(raw_key)
+}
+
+#[cfg(target_os = "android")]
+fn get_existing_master_key(app: &AppHandle) -> Result<Option<[u8; 32]>, String> {
+    crate::android_vault::get_existing_master_key(app)
+}
+
+#[cfg(target_os = "android")]
+fn get_or_create_master_key(app: &AppHandle) -> Result<[u8; 32], String> {
+    crate::android_vault::get_or_create_master_key(app)
 }
 
 /// Loads or creates the stable per-installation host ID (`urn:uuid:<v4>`).
@@ -408,9 +453,8 @@ pub fn load_vault(app: &AppHandle) -> Result<VaultData, String> {
         return Ok(VaultData::default());
     }
 
-    let key = get_existing_master_key()?.ok_or_else(|| {
-        "Chave mestra do cofre ChatGPT ausente no chaveiro do sistema. Reconecte sua conta ChatGPT."
-            .to_string()
+    let key = get_existing_master_key(app)?.ok_or_else(|| {
+        "Chave mestra do cofre ChatGPT ausente. Reconecte sua conta ChatGPT.".to_string()
     })?;
 
     load_vault_from_path(&path, &key)
@@ -446,7 +490,7 @@ pub fn save_vault(app: &AppHandle, vault: &VaultData) -> Result<(), String> {
         .lock()
         .map_err(|_| "Falha ao adquirir bloqueio do cofre.".to_string())?;
     let path = vault_file_path(app)?;
-    let key = get_or_create_master_key()?;
+    let key = get_or_create_master_key(app)?;
     save_vault_to_path(&path, &key, vault)
 }
 
@@ -461,10 +505,11 @@ pub fn save_vault_to_path(path: &Path, key: &[u8; 32], vault: &VaultData) -> Res
     };
     let serialized = serde_json::to_vec_pretty(&envelope)
         .map_err(|e| format!("Falha ao serializar envelope do cofre ChatGPT: {}", e))?;
-    write_file_atomic(path, &serialized)
+    write_file_atomic_secure(path, &serialized)
 }
 
-/// Clears the encrypted ChatGPT auth vault file and deletes its OS keyring master key.
+/// Clears the encrypted ChatGPT auth vault file and (on desktop) deletes its OS keyring master key.
+/// On Android, preserves `.mangai_vault.key` so API keys in `api-secrets.enc.json` stay readable.
 /// Preserves `chatgpt-host.json` so the stable installation host ID is never regenerated.
 pub fn wipe_vault(app: &AppHandle) -> Result<(), String> {
     let _lock = vault_io_lock()
@@ -476,6 +521,7 @@ pub fn wipe_vault(app: &AppHandle) -> Result<(), String> {
             .map_err(|e| format!("Falha ao remover arquivo do cofre ChatGPT: {}", e))?;
     }
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if let Ok(entry) = keyring_master_key_entry() {
         match entry.delete_credential() {
             Ok(_) | Err(keyring::Error::NoEntry) => {}

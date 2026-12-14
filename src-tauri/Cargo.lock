@@ -2561,9 +2561,10 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mangai-translator"
-version = "0.4.5"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
+ "flate2",
  "futures-util",
  "keyring",
  "reqwest 0.12.28",
@@ -2573,6 +2574,7 @@ dependencies = [
  "sqlx",
  "tauri",
  "tauri-build",
+ "tauri-plugin-android-updater",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-http",
@@ -2583,6 +2585,7 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -5149,6 +5152,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-android-updater"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "tauri-plugin-dialog"
 version = "2.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7158,6 +7172,7 @@ checksum = "63e50f7b2212e4635244be3c363b53273d159f2523eb7db3096c1d2861c1b603"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",

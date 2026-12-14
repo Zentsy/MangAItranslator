@@ -7,7 +7,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 interface ConfirmModalProps {
   isOpen: boolean;

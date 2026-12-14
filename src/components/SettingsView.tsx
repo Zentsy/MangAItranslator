@@ -15,9 +15,13 @@ import {
   getOpenAiCompatibleModel,
   getOpenAiCompatibleProvider,
   OPENROUTER_AUTO_FREE_MODEL_ID,
-  OPENAI_COMPATIBLE_PROVIDERS,
   type OpenAiCompatibleProviderId,
 } from "@/config/openAiCompatibleProviders";
+import {
+  getAvailableOpenAiCompatibleProviders,
+  getAvailableTranslationEngines,
+  useRuntimePlatform,
+} from "@/services/platformService";
 import {
   GeminiLogo,
   ChatGptLogo,
@@ -112,8 +116,19 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string; kicker: s
 
 const CHANGELOG_ITEMS = [
   {
-    version: "v0.4.5",
+    version: "v0.5.0",
     badge: "Atual",
+    title: "App Android Oficial, Pacotes .CBZ / .mangai & Auto-Updater Mobile",
+    items: [
+      "App Android Oficial (arm64-v8a): interface mobile dedicada com tema principal escuro (Kissa Noturno) e tema claro, barra de navegação inferior, Editor em tela cheia com Bottom Sheet deslizável e botões táteis para Mesclar, Inverter e Modo ULTRA.",
+      "Importação nativa de .CBZ / .ZIP e Pacote Autocontido .mangai: extraia capítulos compactados direto no app e compartilhe projetos completos (imagens, traduções, caixas e glossário) entre PC e celular em um único arquivo.",
+      "Auto-Updater In-App no Android: checagem automática de novas versões, download do APK com barra de progresso dentro do app e acionamento direto do instalador do Android via FileProvider.",
+      "Cofre Criptografado AES-256-GCM no Android & Motores de Nuvem: proteção local para API keys e sessões OAuth do ChatGPT no celular, mantendo visíveis apenas os motores em nuvem (Gemini, ChatGPT OAuth, Groq e OpenRouter) no Android.",
+    ],
+  },
+  {
+    version: "v0.4.5",
+    badge: "Anterior",
     title: "Entrar com ChatGPT (OAuth), Modo ULTRA 100+ Páginas & Blindagem SQLite WAL",
     items: [
       "Sign in with ChatGPT (OAuth 2.0 + PKCE): conecte sua assinatura ChatGPT Plus, Pro, Go ou Business direto no app sem precisar de API Key paga separada, com cofre criptografado AES-256-GCM e seletor dinâmico de modelos.",
@@ -412,6 +427,15 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   } = useMangaStore();
 
   const { theme, setTheme } = useTheme();
+  const { isAndroid } = useRuntimePlatform();
+  const visibleOpenAiProviders = useMemo(
+    () => getAvailableOpenAiCompatibleProviders(isAndroid),
+    [isAndroid]
+  );
+  const allowOllama = useMemo(
+    () => getAvailableTranslationEngines(isAndroid).includes("ollama"),
+    [isAndroid]
+  );
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("ai");
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [isRefreshingOpenRouterModels, setIsRefreshingOpenRouterModels] = useState(false);
@@ -1193,7 +1217,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               description="Conecte sua assinatura ChatGPT Plus/Pro/Go/Business direto via login oficial, sem API Key."
               onClick={() => setTranslationEngine("chatgpt")}
             />
-            {OPENAI_COMPATIBLE_PROVIDERS.map((provider) => {
+            {visibleOpenAiProviders.map((provider) => {
               const isSelected = translationEngine === "openaiCompatible" && selectedOpenAiProvider.id === provider.id;
               const logo = provider.id === "groq" ? (
                 <GroqLogo className="h-5 w-5 text-[#F55036]" />
@@ -1215,14 +1239,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 />
               );
             })}
-            <EngineCard
-              active={translationEngine === "ollama"}
-              icon={<OllamaLogo className="h-5 w-5 text-app-text-primary" />}
-              title="Ollama Local"
-              badge="Experimental"
-              description="Opção local simples para quem já usa Ollama, mas pode ser lenta em CPU."
-              onClick={() => setTranslationEngine("ollama")}
-            />
+            {allowOllama && (
+              <EngineCard
+                active={translationEngine === "ollama"}
+                icon={<OllamaLogo className="h-5 w-5 text-app-text-primary" />}
+                title="Ollama Local"
+                badge="Experimental"
+                description="Opção local simples para quem já usa Ollama, mas pode ser lenta em CPU."
+                onClick={() => setTranslationEngine("ollama")}
+              />
+            )}
           </div>
         </div>
         <div className={panelClass}>

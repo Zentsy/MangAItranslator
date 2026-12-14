@@ -169,6 +169,9 @@ interface MangaStore {
   ) => void;
   updateBlock: (pageId: string, blockId: string, updates: Partial<TranslationBlock>) => void;
   reorderBlocks: (pageId: string, fromIndex: number, toIndex: number) => void;
+  mergeBlockWithNext: (pageId: string, blockId: string) => void;
+  swapBlocks: (pageId: string, indexA: number, indexB: number) => void;
+  normalizeForAndroid: () => void;
   addBlock: (pageId: string) => void;
   removeBlock: (pageId: string, blockId: string) => void;
 
@@ -354,6 +357,93 @@ export const useMangaStore = create<MangaStore>()(
           }),
         }));
         get().queuePageSave(pageId);
+      },
+
+      mergeBlockWithNext: (pageId, blockId) => {
+        let didMerge = false;
+        set((state) => ({
+          pages: state.pages.map((page) => {
+            if (page.id !== pageId) {
+              return page;
+            }
+
+            const idx = page.blocks.findIndex((block) => block.id === blockId);
+            if (idx === -1 || idx >= page.blocks.length - 1) {
+              return page;
+            }
+
+            didMerge = true;
+            const currentBlock = page.blocks[idx];
+            const nextBlock = page.blocks[idx + 1];
+            const mergedText = [currentBlock.text, nextBlock.text]
+              .map((part) => part.trim())
+              .filter(Boolean)
+              .join(" ");
+
+            const nextBlocks = [...page.blocks];
+            nextBlocks.splice(idx, 2, {
+              ...currentBlock,
+              text: mergedText,
+            });
+            return { ...page, blocks: nextBlocks };
+          }),
+        }));
+        if (didMerge) {
+          get().queuePageSave(pageId);
+        }
+      },
+
+      swapBlocks: (pageId, indexA, indexB) => {
+        let didSwap = false;
+        set((state) => ({
+          pages: state.pages.map((page) => {
+            if (page.id !== pageId) {
+              return page;
+            }
+
+            if (
+              indexA < 0 ||
+              indexB < 0 ||
+              indexA >= page.blocks.length ||
+              indexB >= page.blocks.length ||
+              indexA === indexB
+            ) {
+              return page;
+            }
+
+            didSwap = true;
+            const nextBlocks = [...page.blocks];
+            const temp = nextBlocks[indexA];
+            nextBlocks[indexA] = nextBlocks[indexB];
+            nextBlocks[indexB] = temp;
+            return { ...page, blocks: nextBlocks };
+          }),
+        }));
+        if (didSwap) {
+          get().queuePageSave(pageId);
+        }
+      },
+
+      normalizeForAndroid: () => {
+        const state = get();
+        const updates: Partial<MangaStore> = {};
+
+        if (state.translationEngine === "ollama") {
+          updates.translationEngine = "gemini";
+        }
+
+        if (state.openAiCompatibleProvider === "lmstudio") {
+          updates.openAiCompatibleProvider = "openrouter";
+          updates.openAiCompatibleModel = DEFAULT_OPENAI_COMPATIBLE_MODEL;
+          updates.openRouterModelMode = "auto-free";
+          if (state.translationEngine === "openaiCompatible") {
+            updates.translationEngine = "openaiCompatible";
+          }
+        }
+
+        if (Object.keys(updates).length > 0) {
+          set(updates);
+        }
       },
 
       addBlock: (pageId) => {

@@ -194,6 +194,14 @@ export const dbService = {
     );
   },
 
+  async updateProjectName(id: string, name: string) {
+    const db = await this.getDb();
+    await db.execute(
+      "UPDATE projects SET name = $1, chapter = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+      [name, id]
+    );
+  },
+
   async getProjectGlossary(projectId: string): Promise<GlossaryTerm[]> {
     const db = await this.getDb();
     return await db.select<GlossaryTerm[]>(

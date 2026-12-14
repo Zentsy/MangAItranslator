@@ -2,7 +2,7 @@
 
 ![MangAI Translator Banner](screenshots/banner_nanquim.png)
 
-Desktop app para localização assistida de mangá e quadrinhos. Conheça a demonstração visual e recursos no [Website Oficial](https://zentsy.github.io/MangAItranslator/).
+App desktop (Windows) e mobile (Android) para localização assistida de mangá e quadrinhos. Conheça a demonstração visual e recursos no [Website Oficial](https://zentsy.github.io/MangAItranslator/).
 
 <p>
   <a href="https://zentsy.github.io/MangAItranslator/">
@@ -11,8 +11,11 @@ Desktop app para localização assistida de mangá e quadrinhos. Conheça a demo
   <a href="https://github.com/Zentsy/MangAItranslator/releases/latest">
     <img alt="Baixar para Windows x64" src="https://img.shields.io/badge/Baixar-Windows%20x64-00A884?style=for-the-badge&logo=windows&logoColor=white">
   </a>
-  <a href="https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5">
-    <img alt="Release atual v0.4.5" src="https://img.shields.io/badge/Release-v0.4.5-2F3342?style=for-the-badge">
+  <a href="https://github.com/Zentsy/MangAItranslator/releases/latest">
+    <img alt="Baixar para Android arm64" src="https://img.shields.io/badge/Android-arm64--v8a-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+  </a>
+  <a href="https://github.com/Zentsy/MangAItranslator/releases/tag/v0.5.0">
+    <img alt="Release atual v0.5.0" src="https://img.shields.io/badge/Release-v0.5.0-2F3342?style=for-the-badge">
   </a>
   <a href="https://ko-fi.com/zentsy">
     <img alt="Apoiar no Ko-fi" src="https://img.shields.io/badge/Apoiar-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white">
@@ -29,8 +32,8 @@ O MangAI Translator ajuda você a importar um capítulo, gerar um rascunho com I
 ## 🌐 Website & Download
 
 - **Site Oficial**: [zentsy.github.io/MangAItranslator](https://zentsy.github.io/MangAItranslator/) — Apresentação visual detalhada, fluxo de trabalho, galeria e download rápido.
-- **Baixar a versão mais recente**: [GitHub Releases (Instalador Windows x64)](https://github.com/Zentsy/MangAItranslator/releases/latest)
-- **Release atual**: [v0.4.5](https://github.com/Zentsy/MangAItranslator/releases/tag/v0.4.5)
+- **Baixar a versão mais recente**: [GitHub Releases (Windows x64 & Android arm64)](https://github.com/Zentsy/MangAItranslator/releases/latest)
+- **Release atual**: [v0.5.0](https://github.com/Zentsy/MangAItranslator/releases/tag/v0.5.0)
 
 Se o projeto te ajudar e você quiser apoiar o desenvolvimento contínuo, você pode contribuir no [Ko-fi](https://ko-fi.com/zentsy).
 
@@ -59,8 +62,9 @@ Se você baixou o app deste repositório oficial e quiser testar mesmo assim, re
 - **Atalhos Rápidos de Produtividade**: tecla `M` para mesclar balões adjacentes, `S` para trocar ordem de leitura e navegação por teclado.
 - **Cofre Seguro de Chaves (Keyring + AES-256)**: isolamento de chaves de API e sessões OAuth com proteção criptográfica nativa do sistema operacional.
 - **Multi-Provedores de IA**: suporte nativo a Google Gemini, **ChatGPT (Plano via OAuth · Beta)**, OpenRouter (Auto-Free inteligente), Groq Cloud e modelos locais via LM Studio e Ollama.
-- **Exportação Estruturada**: saída editorial limpa em formatos `.txt` e `.docx`.
-- **Auto-Updater Embutido**: checagem, download e atualização com validação criptográfica pelo próprio app.
+- **App Android Oficial & Pacotes `.cbz`/`.zip`/`.mangai`**: importe múltiplas imagens, capítulos compactados em `.cbz`/`.zip` ou projetos completos `.mangai` (imagens + traduções + glossário) tanto no Windows quanto no Android, com interface mobile dedicada (tema escuro Kissa Noturno e tema claro) e atualização in-app.
+- **Exportação Estruturada**: saída editorial limpa em formatos `.txt`, `.docx` e pacote de projeto `.mangai`.
+- **Auto-Updater Embutido (Windows & Android)**: checagem, download com progresso e atualização pelo próprio app no Windows e no Android.
 
 ## Motores de IA
 
@@ -79,6 +83,13 @@ Se você baixou o app deste repositório oficial e quiser testar mesmo assim, re
 ### Importante sobre modelos grátis
 
 No OpenRouter, a qualidade depende do modelo gratuito disponível no momento. O app tenta corrigir respostas duplicadas, vazias ou mal formatadas, filtra automaticamente blocos internos de raciocínio (`<think>`) e tem fallback inteligente, mas alguns modelos pequenos podem apenas transcrever o texto em vez de traduzir.
+
+## 📱 Novidades da Versão 0.5.0
+
+- **App Android Oficial (`arm64-v8a`)**: suporte nativo ao Android com interface mobile dedicada pensada para uso com uma mão — barra de navegação inferior, Editor em tela cheia com *Bottom Sheet* deslizável para os blocos, botões táteis para **Mesclar**, **Inverter** e **Modo ULTRA**, tema principal escuro (*Kissa Noturno*) e tema claro.
+- **Importação de `.CBZ` / `.ZIP` & Pacote Autocontido `.mangai`**: descompactação nativa em Rust para capítulos `.cbz`/`.zip` com ordenação natural de páginas e proteção contra Zip-Slip, além do formato `.mangai` (ZIP autocontido com imagens, `manifest.json`, blocos traduzidos e glossário) para levar projetos entre PC e celular em um único arquivo.
+- **Auto-Updater In-App no Android**: verificação de novas versões, download do APK com barra de progresso dentro do app e instalação direta via `FileProvider` e instalador nativo do Android.
+- **Cofre Criptografado AES-256-GCM no Android & Motores de Nuvem**: armazenamento local criptografado no sandbox do app para chaves de API e sessões OAuth do ChatGPT, mantendo visíveis apenas os provedores em nuvem no Android (`Gemini`, `ChatGPT OAuth`, `Groq` e `OpenRouter`).
 
 ## ⚡ Novidades da Versão 0.4.5
 

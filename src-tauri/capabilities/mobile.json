@@ -1,0 +1,13 @@
+{
+  "identifier": "mobile-capability",
+  "description": "Capability for the main window on Android",
+  "platforms": [
+    "android"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "android-updater:default"
+  ]
+}

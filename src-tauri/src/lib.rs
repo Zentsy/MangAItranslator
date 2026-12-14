@@ -1,3 +1,6 @@
+mod android_updater;
+mod android_vault;
+mod archive_service;
 mod chatgpt_api;
 mod chatgpt_oauth;
 mod chatgpt_vault;
@@ -5,8 +8,9 @@ mod chatgpt_vault;
 use chatgpt_api::{ChatGptModelOption, ChatGptResponseRequest, ChatGptStreamResponseOutput};
 use chatgpt_oauth::{ChatGptDisconnectResponse, ChatGptOAuthState, ChatGptSignInOptions};
 use chatgpt_vault::{ChatGptProfileSummary, ChatGptSessionState};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use keyring::Entry;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 use std::fs;
@@ -23,6 +27,23 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub struct DbPool(pub SqlitePool);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimePlatformInfo {
+    pub os: String,
+    pub is_android: bool,
+    pub is_mobile: bool,
+}
+
+#[tauri::command]
+fn get_runtime_platform() -> RuntimePlatformInfo {
+    RuntimePlatformInfo {
+        os: std::env::consts::OS.to_string(),
+        is_android: cfg!(target_os = "android"),
+        is_mobile: cfg!(any(target_os = "android", target_os = "ios")),
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct PersistedBlockInput {
@@ -154,6 +175,10 @@ fn is_supported_image(path: &Path) -> bool {
 
 #[tauri::command]
 fn check_ollama_status() -> Result<bool, String> {
+    if cfg!(target_os = "android") {
+        return Ok(false);
+    }
+
     let address: SocketAddr = "127.0.0.1:11434"
         .parse()
         .map_err(|e: std::net::AddrParseError| e.to_string())?;
@@ -163,6 +188,10 @@ fn check_ollama_status() -> Result<bool, String> {
 
 #[tauri::command]
 async fn start_ollama() -> Result<String, String> {
+    if cfg!(target_os = "android") {
+        return Err("Ollama local não é suportado no Android.".to_string());
+    }
+
     if cfg!(target_os = "windows") {
         let mut command = Command::new("ollama");
         command
@@ -347,31 +376,63 @@ async fn wipe_all_data(app: AppHandle, db_pool: State<'_, DbPool>) -> Result<(),
     }
 
     chatgpt_vault::wipe_vault(&app)?;
+    #[cfg(target_os = "android")]
+    android_vault::wipe_all(&app)?;
 
     Ok(())
 }
 
 #[tauri::command]
-fn get_secret(provider: String) -> Result<Option<String>, String> {
-    let entry = Entry::new("MangAI Translator", &provider).map_err(|e| e.to_string())?;
-    match entry.get_password() {
-        Ok(password) => Ok(Some(password)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(e.to_string()),
+fn get_secret(app: AppHandle, provider: String) -> Result<Option<String>, String> {
+    #[cfg(target_os = "android")]
+    {
+        android_vault::get_secret(&app, &provider)
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = app;
+        let entry = Entry::new("MangAI Translator", &provider).map_err(|e| e.to_string())?;
+        match entry.get_password() {
+            Ok(password) => Ok(Some(password)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (app, provider);
+        Err("Armazenamento seguro não suportado no iOS.".to_string())
     }
 }
 
 #[tauri::command]
-fn set_secret(provider: String, value: String) -> Result<(), String> {
-    let entry = Entry::new("MangAI Translator", &provider).map_err(|e| e.to_string())?;
-    if value.is_empty() {
-        match entry.delete_credential() {
-            Ok(_) => Ok(()),
-            Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(e.to_string()),
+fn set_secret(app: AppHandle, provider: String, value: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        android_vault::set_secret(&app, &provider, &value)
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = app;
+        let entry = Entry::new("MangAI Translator", &provider).map_err(|e| e.to_string())?;
+        if value.is_empty() {
+            match entry.delete_credential() {
+                Ok(_) => Ok(()),
+                Err(keyring::Error::NoEntry) => Ok(()),
+                Err(e) => Err(e.to_string()),
+            }
+        } else {
+            entry.set_password(&value).map_err(|e| e.to_string())
         }
-    } else {
-        entry.set_password(&value).map_err(|e| e.to_string())
+    }
+
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (app, provider, value);
+        Err("Armazenamento seguro não suportado no iOS.".to_string())
     }
 }
 
@@ -506,18 +567,25 @@ pub fn run() {
         },
     ];
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_android_updater::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:mangai.db", migrations)
                 .build(),
-        )
+        );
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
+    builder
         .setup(|app| {
             let app_dir = app.path().app_config_dir()?;
             fs::create_dir_all(&app_dir)?;
@@ -533,6 +601,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_runtime_platform,
             check_ollama_status,
             start_ollama,
             cache_image,
@@ -550,7 +619,16 @@ pub fn run() {
             chatgpt_cancel_sign_in,
             chatgpt_disconnect,
             chatgpt_list_models,
-            chatgpt_stream_response
+            chatgpt_stream_response,
+            archive_service::import_images_to_project,
+            archive_service::import_cbz_archive,
+            archive_service::export_mangai_package,
+            archive_service::import_mangai_package,
+            archive_service::write_export_file,
+            android_updater::android_check_for_update,
+            android_updater::android_download_and_install_update,
+            android_updater::android_install_apk,
+            android_updater::android_open_install_permission_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

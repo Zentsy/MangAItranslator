@@ -1,7 +1,15 @@
 import React, { useState } from "react";
-import { FileImage, FolderOpen, Images, Loader2 } from "lucide-react";
-import { useMangaStore } from "@/store/useMangaStore";
+import { Archive, FileImage, FolderOpen, Images, Loader2, PackageOpen } from "lucide-react";
+import { useMangaStore, type MangaPage } from "@/store/useMangaStore";
 import { dbService } from "@/services/dbService";
+import {
+  discardStagedProject,
+  extractCbzStaging,
+  finalizeCbzStaging,
+  importMangaiPackage,
+  pickCbzArchiveSource,
+  pickMangaiPackageSource,
+} from "@/services/archiveService";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
@@ -13,10 +21,18 @@ interface FileUploadProps {
   onSuccess: () => void;
 }
 
-interface PendingImport {
-  imagePaths: string[];
-  suggestedName: string;
-}
+type PendingImport =
+  | {
+      kind: "images";
+      imagePaths: string[];
+      suggestedName: string;
+    }
+  | {
+      kind: "cbz";
+      projectId: string;
+      pages: MangaPage[];
+      suggestedName: string;
+    };
 
 const normalizePath = (filePath: string) => filePath.replace(/\\/g, "/");
 
@@ -54,7 +70,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
     description: "",
     type: "info",
   });
-  const { setPages, setProjectId } = useMangaStore();
+  const { setPages, setProjectId, setGlossary, setPageIndex } = useMangaStore();
 
   const importChapter = async (imagePaths: string[], projectName: string) => {
     if (imagePaths.length === 0) {
@@ -88,6 +104,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
         await dbService.savePage(projectId, page, index);
       }
 
+      setGlossary([]);
       setPages(newPages);
       onSuccess();
     } catch (error) {
@@ -96,6 +113,33 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
         isOpen: true,
         title: "Não foi possível preparar o capítulo",
         description: "Tente novamente em instantes ou escolha outra pasta.",
+        type: "error",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const finalizeCbzImport = async (
+    projectId: string,
+    pages: MangaPage[],
+    projectName: string
+  ) => {
+    setIsProcessing(true);
+    try {
+      await finalizeCbzStaging(projectId, projectName, pages);
+      setProjectId(projectId);
+      setGlossary([]);
+      setPages(pages);
+      onSuccess();
+    } catch (error) {
+      console.error("Erro ao finalizar importação CBZ:", error);
+      await discardStagedProject(projectId);
+      setStatusModal({
+        isOpen: true,
+        title: "Não foi possível salvar o capítulo",
+        description:
+          error instanceof Error ? error.message : "Falha ao salvar as páginas extraídas.",
         type: "error",
       });
     } finally {
@@ -116,6 +160,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
 
     const sortedPaths = sortPaths(imagePaths);
     setPendingImport({
+      kind: "images",
       imagePaths: sortedPaths,
       suggestedName: detectProjectName(sortedPaths[0]),
     });
@@ -174,6 +219,73 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
         description: "Tente selecionar a pasta do capítulo inteira.",
         type: "error",
       });
+    }
+  };
+
+  const handlePickCbz = async () => {
+    try {
+      const source = await pickCbzArchiveSource();
+      if (!source) {
+        return;
+      }
+
+      setIsProcessing(true);
+      const staged = await extractCbzStaging(source);
+      setPendingImport({
+        kind: "cbz",
+        projectId: staged.projectId,
+        pages: staged.pages,
+        suggestedName: staged.suggestedName,
+      });
+    } catch (error) {
+      console.error("Erro ao importar arquivo .cbz/.zip:", error);
+      setStatusModal({
+        isOpen: true,
+        title: "Falha ao importar .cbz / .zip",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Verifique se o arquivo é um pacote ZIP/CBZ válido com imagens PNG, JPG ou WEBP.",
+        type: "error",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePickMangaiPackage = async () => {
+    try {
+      const source = await pickMangaiPackageSource();
+      if (!source) {
+        return;
+      }
+
+      setIsProcessing(true);
+      const imported = await importMangaiPackage(source);
+      const [pages, glossary] = await Promise.all([
+        dbService.getProjectPages(imported.projectId),
+        dbService.getProjectGlossary(imported.projectId),
+      ]);
+
+      setPages(pages);
+      setProjectId(imported.projectId);
+      setGlossary(glossary);
+      const firstIncomplete = pages.findIndex((p) => p.status !== "completed");
+      setPageIndex(firstIncomplete !== -1 ? firstIncomplete : 0);
+      onSuccess();
+    } catch (error) {
+      console.error("Erro ao importar pacote .mangai:", error);
+      setStatusModal({
+        isOpen: true,
+        title: "Falha ao importar pacote .mangai",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Arquivo .mangai inválido ou corrompido.",
+        type: "error",
+      });
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -252,32 +364,57 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
           <p className="mt-2 max-w-[460px] font-body text-xs md:text-sm leading-relaxed text-app-text-secondary">
             {isProcessing
               ? "Organizando as lâminas sequenciais e gerando cache de alta resolução preservado no SQLite local."
-              : "Abra a pasta do capítulo inteira ou selecione uma imagem solta para detecção sequencial automática de páginas."}
+              : "Abra a pasta do capítulo, selecione imagens, ou importe arquivos .cbz/.zip e pacotes autocontidos .mangai."}
           </p>
         </div>
 
         {!isProcessing && (
-          <div className="mt-2 flex flex-col gap-3 sm:flex-row w-full justify-center max-w-md">
-            <Button
-              type="button"
-              variant="hanko"
-              size="lg"
-              onClick={handlePickFolder}
-              className="flex-1 gap-2.5 font-display text-xs uppercase tracking-wider shadow-ink hover:shadow-hanko transition-all"
-            >
-              <FolderOpen size={16} />
-              Importar Pasta de Capítulo
-            </Button>
-            <Button
-              type="button"
-              variant="washi"
-              size="lg"
-              onClick={handlePickSinglePage}
-              className="flex-1 gap-2.5 font-display text-xs uppercase tracking-wider shadow-ink hover:border-hanko transition-all"
-            >
-              <Images size={16} />
-              Importar Imagens Soltas
-            </Button>
+          <div className="mt-1 flex w-full max-w-md flex-col gap-2.5">
+            <div className="flex flex-col gap-3 sm:flex-row w-full justify-center">
+              <Button
+                type="button"
+                variant="hanko"
+                size="lg"
+                onClick={handlePickFolder}
+                className="flex-1 gap-2.5 font-display text-xs uppercase tracking-wider shadow-ink hover:shadow-hanko transition-all"
+              >
+                <FolderOpen size={16} />
+                Importar Pasta de Capítulo
+              </Button>
+              <Button
+                type="button"
+                variant="washi"
+                size="lg"
+                onClick={handlePickSinglePage}
+                className="flex-1 gap-2.5 font-display text-xs uppercase tracking-wider shadow-ink hover:border-hanko transition-all"
+              >
+                <Images size={16} />
+                Importar Imagens Soltas
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row w-full justify-center">
+              <Button
+                type="button"
+                variant="washi"
+                size="default"
+                onClick={() => void handlePickCbz()}
+                className="flex-1 gap-2 font-display text-[11px] uppercase tracking-wider shadow-ink hover:border-hanko transition-all"
+              >
+                <Archive size={15} className="text-hanko" />
+                Importar .CBZ / .ZIP
+              </Button>
+              <Button
+                type="button"
+                variant="washi"
+                size="default"
+                onClick={() => void handlePickMangaiPackage()}
+                className="flex-1 gap-2 font-display text-[11px] uppercase tracking-wider shadow-ink hover:border-hanko transition-all"
+              >
+                <PackageOpen size={15} className="text-hanko" />
+                Importar Pacote .MANGAI
+              </Button>
+            </div>
           </div>
         )}
 
@@ -285,7 +422,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
           <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
             <div className="flex items-center gap-1.5 rounded-full border border-app-border bg-app-surface px-3 py-1 font-pixel text-[9px] uppercase tracking-[0.16em] text-app-text-secondary">
               <FileImage size={11} className="text-hanko" />
-              JPG &bull; PNG &bull; WEBP
+              JPG &bull; PNG &bull; WEBP &bull; CBZ &bull; MANGAI
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-app-border bg-app-surface px-3 py-1 font-pixel text-[9px] uppercase tracking-[0.16em] text-app-text-secondary">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -302,7 +439,12 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
       <ChapterNameModal
         isOpen={Boolean(pendingImport)}
         defaultName={pendingImport?.suggestedName || ""}
-        onClose={() => setPendingImport(null)}
+        onClose={() => {
+          if (pendingImport?.kind === "cbz") {
+            void discardStagedProject(pendingImport.projectId);
+          }
+          setPendingImport(null);
+        }}
         onConfirm={(projectName) => {
           const currentImport = pendingImport;
           setPendingImport(null);
@@ -311,7 +453,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onSuccess }) => {
             return;
           }
 
-          void importChapter(currentImport.imagePaths, projectName);
+          if (currentImport.kind === "cbz") {
+            void finalizeCbzImport(
+              currentImport.projectId,
+              currentImport.pages,
+              projectName
+            );
+          } else {
+            void importChapter(currentImport.imagePaths, projectName);
+          }
         }}
       />
 

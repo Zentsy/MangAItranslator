@@ -8,6 +8,7 @@
     --app-bg: 11 12 16;
     --app-surface: 20 22 29;
     --app-accent: 232 56 43;
+    --app-success: 16 185 129;
     --app-text-primary: 243 239 227;
     --app-text-secondary: 175 170 160;
     --app-border: 42 46 61;
@@ -54,9 +55,33 @@
     --app-bg: 243 239 227;       /* Papel Washi Cru */
     --app-surface: 255 255 252;  /* Branco marfim para áreas de foco */
     --app-accent: 232 56 43;     /* Vermelhão Hanko */
+    --app-success: 5 150 105;
     --app-text-primary: 27 24 29; /* Nanquim profundo para leitura */
     --app-text-secondary: 95 90 85;
     --app-border: 212 203 186;
+  }
+
+  /* Mobile UI Palettes: Kissa Noturno (Primary Dark) & Paper Light */
+  .mobile-ui,
+  .mobile-shell {
+    --app-bg: 24 26 34;            /* #181A22 */
+    --app-surface: 36 34 48;       /* #242230 */
+    --app-accent: 224 109 59;      /* #E06D3B */
+    --app-success: 91 154 110;     /* #5B9A6E */
+    --app-text-primary: 232 220 200;   /* #E8DCC8 */
+    --app-text-secondary: 175 167 156; /* #AFA79C */
+    --app-border: 56 54 74;        /* #38364A */
+  }
+
+  .mobile-ui.theme-paper-light,
+  .theme-paper-light .mobile-shell {
+    --app-bg: 243 239 227;         /* #F3EFE3 */
+    --app-surface: 255 255 252;    /* #FFFFFC */
+    --app-accent: 224 109 59;      /* #E06D3B */
+    --app-success: 91 154 110;     /* #5B9A6E */
+    --app-text-primary: 27 24 29;      /* #1B181D */
+    --app-text-secondary: 95 90 85;    /* #5F5A55 */
+    --app-border: 212 203 186;     /* #D4CBBA */
   }
 }
 
@@ -146,6 +171,11 @@
 body {
   @apply bg-[rgb(var(--app-bg))] text-[rgb(var(--app-text-primary))] antialiased overflow-hidden font-body;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.mobile-shell {
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 /* Scrollbar Personalizada Estilo Nanquim & Washi */

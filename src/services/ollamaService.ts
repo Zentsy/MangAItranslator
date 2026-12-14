@@ -45,46 +45,6 @@ export interface OllamaStatusUpdate {
   message: string;
 }
 
-const OLLAMA_SYSTEM_PROMPT = `You are an expert manga and comic OCR and translation engine.
-Your task is to analyze the page image, read text in correct reading order, and translate it into natural Brazilian Portuguese (PT-BR).
-
-RULES:
-- READING ORDER: follow standard manga reading order, from right to left and top to bottom.
-- TEXT: transcribe and translate visible text from the page faithfully.
-- FORMAT: respond strictly with valid JSON, without markdown fences and without commentary.
-- TYPE: classify visual container type when confident:
-  - "rect" for narration / rectangular text box
-  - "outside" for text outside bubbles, sfx, or floating text
-  - "thought" for thought bubbles
-  - "double" for double or overlapping bubbles
-  - "none" when uncertain
-
-MANDATORY JSON SCHEMA:
-{
-  "translations": [
-    { "text": "translated dialogue 1", "type": "none" },
-    { "text": "translated dialogue 2", "type": "rect" }
-  ]
-}
-
-If the page has no translatable text, return {"translations": []}.`;
-
-const getThinkingInstruction = (thinkingEnabled: boolean) =>
-  thinkingEnabled
-    ? "\nTHINKING: reason internally before answering if supported, but return strictly the final JSON."
-    : "\nTHINKING: do not output chain-of-thought; be direct and return strictly the final JSON.";
-
-const getTypeInstruction = (inferBlockTypes: boolean) =>
-  inferBlockTypes
-    ? '\nTYPE: classify visual container when confident: "rect", "outside", "thought", "double", or "none".'
-    : '\nTYPE: do not classify containers. Use "none" for all blocks.';
-
-const getOllamaUserPrompt = (inferBlockTypes: boolean) =>
-  `Analyze this comic/manga page image and return only the requested JSON.
-${getTypeInstruction(inferBlockTypes)}
-Strictly follow this schema:
-${JSON.stringify(OLLAMA_TRANSLATION_SCHEMA)}`;
-
 const cleanJson = (text: string) => {
   const trimmed = text.trim();
 

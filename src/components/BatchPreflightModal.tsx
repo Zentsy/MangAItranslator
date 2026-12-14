@@ -366,7 +366,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="relative max-h-[92vh] max-w-3xl overflow-y-auto border-2 border-app-border bg-app-card p-6 text-app-text-primary shadow-ink-lg">
+      <DialogContent className="relative max-h-[90dvh] w-[calc(100vw-1rem)] max-w-3xl overflow-y-auto border-2 border-app-border bg-app-card p-4 text-app-text-primary shadow-ink-lg sm:p-6">
         {/* Cantoneiras Tonbo de Corte Editorial */}
         <div className="pointer-events-none absolute left-2 top-2 select-none font-pixel text-xs text-app-border">
           ┌
@@ -387,24 +387,24 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
 
         <div className="relative z-10 space-y-5">
           {/* HEADER EDITORIAL */}
-          <DialogHeader className="border-b-2 border-dashed border-app-border pb-4 pt-1">
-            <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
-              <div className="flex items-center gap-3.5">
+          <DialogHeader className="border-b-2 border-dashed border-app-border pb-4 pt-1 text-left">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-start justify-between gap-3 pr-8">
+              <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`inline-grid h-14 w-14 shrink-0 -rotate-2 select-none place-items-center border-2 border-app-text-primary text-white shadow-hanko transition-colors ${
+                  className={`inline-grid h-11 w-11 sm:h-14 sm:w-14 shrink-0 -rotate-2 select-none place-items-center border-2 border-app-text-primary text-white shadow-hanko transition-colors ${
                     mode === "ultra" ? "bg-app-accent" : "bg-hanko-dark"
                   }`}
                 >
-                  <span className="font-brush text-3xl font-black leading-none">
+                  <span className="font-brush text-2xl sm:text-3xl font-black leading-none">
                     {headerStamp}
                   </span>
                 </div>
 
-                <div>
-                  <span className="font-pixel text-[10px] font-bold uppercase tracking-[0.18em] text-app-accent">
-                    DESPACHO EM LOTE // BATCH ULTRA PRE-FLIGHT
+                <div className="min-w-0">
+                  <span className="block font-pixel text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.16em] text-app-accent truncate">
+                    DESPACHO EM LOTE // BATCH ULTRA
                   </span>
-                  <DialogTitle className="mt-0.5 font-display text-2xl uppercase tracking-wider text-app-text-primary">
+                  <DialogTitle className="mt-0.5 font-display text-xl sm:text-2xl uppercase tracking-wider text-app-text-primary">
                     Configurar Tradução em Lote
                   </DialogTitle>
                   <DialogDescription className="mt-0.5 font-mono text-[11px] text-app-text-secondary">
@@ -413,14 +413,14 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
                 </div>
               </div>
 
-              <div className="border-2 border-app-border bg-app-surface px-3 py-1.5 text-right shadow-ink">
+              <div className="w-full sm:w-auto border-2 border-app-border bg-app-surface px-3 py-1.5 text-left sm:text-right shadow-ink">
                 <span className="block font-pixel text-[9px] uppercase tracking-widest text-app-text-secondary">
                   MOTOR ATIVO
                 </span>
                 <span className="block font-display text-xs uppercase tracking-wider text-app-text-primary">
                   {engineDisplayName}
                 </span>
-                <span className="block max-w-[200px] truncate font-mono text-[10px] text-app-accent">
+                <span className="block max-w-full sm:max-w-[200px] truncate font-mono text-[10px] text-app-accent">
                   {modelLabel || modelId}
                 </span>
               </div>
@@ -790,7 +790,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
           </section>
 
           {/* FOOTER DE AÇÕES */}
-          <DialogFooter className="flex flex-row items-center justify-end gap-3 border-t-2 border-dashed border-app-border pt-4">
+          <DialogFooter className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 border-t-2 border-dashed border-app-border pt-4">
             <button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -802,7 +802,7 @@ export const BatchPreflightModal: React.FC<BatchPreflightModalProps> = ({
               type="button"
               disabled={resolvedTargets.queued.length === 0}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-2 border-2 border-app-text-primary bg-app-accent px-5 py-2.5 font-display text-sm uppercase tracking-wider text-white shadow-ink transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-ink-lg disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-x-0 disabled:hover:translate-y-0"
+              className="inline-flex items-center justify-center gap-2 border-2 border-app-text-primary bg-app-accent px-5 py-2.5 font-display text-sm uppercase tracking-wider text-white shadow-ink transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-ink-lg disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-x-0 disabled:hover:translate-y-0"
             >
               <Play className="h-4 w-4 fill-current" />
               {resolvedTargets.queued.length === 0

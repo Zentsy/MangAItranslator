@@ -1,7 +1,8 @@
 import { MangaPage, TranslationBlock } from '@/store/useMangaStore';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, PageBreak } from 'docx';
 import { save } from '@tauri-apps/plugin-dialog';
-import { writeTextFile, writeFile } from '@tauri-apps/plugin-fs';
+import { writeExportFile } from '@/services/archiveService';
+import { getRuntimePlatform } from '@/services/platformService';
 
 const formatBlockTxt = (block: TranslationBlock): string => {
   switch (block.type) {
@@ -127,12 +128,17 @@ export const exportProject = async (pages: MangaPage[], format: 'txt' | 'docx'):
   try {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const defaultPath = `traducao_manga_${timestamp}.${format}`;
+    const { isAndroid } = await getRuntimePlatform();
 
     const filePath = await save({
-      filters: [{
-        name: format === 'txt' ? 'Arquivo de Texto' : 'Documento Word',
-        extensions: [format]
-      }],
+      ...(isAndroid
+        ? {}
+        : {
+            filters: [{
+              name: format === 'txt' ? 'Arquivo de Texto' : 'Documento Word',
+              extensions: [format]
+            }],
+          }),
       defaultPath: defaultPath,
       title: 'Salvar Tradução'
     });
@@ -141,10 +147,11 @@ export const exportProject = async (pages: MangaPage[], format: 'txt' | 'docx'):
 
     if (format === 'txt') {
       const content = generateTxtContent(pages);
-      await writeTextFile(filePath, content);
+      const encoded = new TextEncoder().encode(content);
+      await writeExportFile(filePath, encoded);
     } else {
       const content = await generateDocxBlob(pages);
-      await writeFile(filePath, content);
+      await writeExportFile(filePath, content);
     }
 
     return true;

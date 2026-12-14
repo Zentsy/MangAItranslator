@@ -34,6 +34,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Lint frontend (ESLint)
+        run: npm run lint
+
       - name: Typecheck & Vite build
         run: npm run build
 

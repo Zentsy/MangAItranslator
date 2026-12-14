@@ -31,6 +31,7 @@ export interface BatchProgressDrawerProps {
   onSelectPage: (pageIndex: number) => void;
   onOpenSettings?: () => void;
   onOpenChatGptUsage?: () => void;
+  mobileBottomOffset?: boolean;
 }
 
 type ChipFilter = "all" | "active" | "completed" | "empty" | "failed";
@@ -175,6 +176,7 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
   onSelectPage,
   onOpenSettings,
   onOpenChatGptUsage,
+  mobileBottomOffset = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
   const [filterTab, setFilterTab] = useState<ChipFilter>("all");
@@ -253,7 +255,11 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
       <div
         role="region"
         aria-label="Progresso da tradução em lote"
-        className="fixed bottom-5 right-5 z-40 flex max-w-[92vw] items-center gap-3 overflow-hidden border-2 border-app-border bg-app-card px-3 py-2.5 text-app-text-primary shadow-ink-lg"
+        className={`fixed z-40 flex items-center justify-between gap-2.5 overflow-hidden border-2 border-app-border bg-app-card px-3 py-2 text-app-text-primary shadow-ink-lg ${
+          mobileBottomOffset
+            ? "bottom-[138px] left-3 right-3 max-w-none"
+            : "bottom-20 left-3 right-3 max-w-none md:bottom-5 md:left-auto md:right-5 md:max-w-[92vw]"
+        }`}
       >
         <div className="halftone pointer-events-none absolute inset-0 opacity-[0.04]" />
 
@@ -269,11 +275,11 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
           {stamp.kanji}
         </button>
 
-        {/* Barra e telemetria */}
+          {/* Barra e telemetria */}
         <button
           type="button"
           onClick={() => setIsExpanded(true)}
-          className="relative z-10 min-w-[165px] text-left"
+          className="relative z-10 min-w-0 flex-1 sm:min-w-[165px] text-left"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-pixel text-[10px] font-bold uppercase tracking-wider text-app-text-primary">
@@ -352,7 +358,11 @@ export const BatchProgressDrawer: React.FC<BatchProgressDrawerProps> = ({
     <div
       role="region"
       aria-label="Monitor de tradução em lote"
-      className="fixed bottom-5 right-5 z-40 flex max-h-[82vh] w-[min(94vw,660px)] flex-col overflow-hidden border-2 border-app-border bg-app-card text-app-text-primary shadow-ink-lg"
+      className={`fixed z-40 flex flex-col overflow-hidden border-2 border-app-border bg-app-card text-app-text-primary shadow-ink-lg ${
+        mobileBottomOffset
+          ? "bottom-[82px] left-2 right-2 max-h-[70dvh]"
+          : "bottom-20 left-2 right-2 max-h-[75dvh] md:bottom-5 md:left-auto md:right-5 md:max-h-[82vh] md:w-[min(94vw,660px)]"
+      }`}
     >
       {/* Cantoneiras Tonbo */}
       <div className="pointer-events-none absolute left-1.5 top-1 select-none font-pixel text-[11px] text-app-border">

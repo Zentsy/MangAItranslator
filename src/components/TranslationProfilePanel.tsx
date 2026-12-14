@@ -3,26 +3,17 @@ import {
   useMangaStore,
   type TargetMedium,
   type TranslationTone,
-  type HonorificsStyle,
-  type ProfanityLevel,
   type SourceLanguage,
   type TargetLanguage,
-  DEFAULT_TRANSLATION_PROFILE,
 } from "@/store/useMangaStore";
 import { buildEditorialSystemPrompt } from "@/services/promptBuilderService";
 import { DialoguePolishIcon } from "@/components/icons/MangaIcons";
 import {
-  BookOpen,
-
   RotateCcw,
   Eye,
   EyeOff,
-  Sliders,
   Check,
   ChevronDown,
-  Languages,
-  AlertTriangle,
-  Zap,
 } from "lucide-react";
 
 interface TranslationProfilePanelProps {
@@ -183,7 +174,7 @@ const QUICK_SUGGESTIONS = [
 ];
 
 export const TranslationProfilePanel: React.FC<TranslationProfilePanelProps> = ({
-  compact = false,
+  compact: _compact = false,
   onSaved,
 }) => {
   const {

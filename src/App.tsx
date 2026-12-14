@@ -16,6 +16,13 @@ import { getOpenAiCompatibleProvider, OPENROUTER_AUTO_FREE_MODEL_ID } from "@/co
 import { useAppUpdater, type UpdateCheckResult } from "@/hooks/useAppUpdater";
 import { useMangaStore } from "@/store/useMangaStore";
 import { dbService, DBProject, resolveAssetUrl } from "@/services/dbService";
+import {
+  getAvailableOpenAiCompatibleProviders,
+  getAvailableTranslationEngines,
+  isTauriRuntime,
+  useIsMobileLayout,
+  useRuntimePlatform,
+} from "@/services/platformService";
 import { loadSecret, stripLegacyKeysFromLocalStorage } from "@/services/secretsService";
 import {
   CHATGPT_USAGE_URL,
@@ -46,6 +53,7 @@ const EditorView = lazy(() => import("@/components/EditorView"));
 const LibraryView = lazy(() => import("@/components/LibraryView"));
 const SettingsView = lazy(() => import("@/components/SettingsView"));
 const OnboardingOverlay = lazy(() => import("@/components/OnboardingOverlay"));
+const MobileShell = lazy(() => import("@/mobile/MobileShell"));
 
 type AppView = "dashboard" | "editor" | "library" | "settings";
 
@@ -131,6 +139,8 @@ const ProjectThumbnail: React.FC<{
 function App() {
   const { t } = useTranslation();
   const updater = useAppUpdater();
+  const platform = useRuntimePlatform();
+  const isMobileLayout = useIsMobileLayout();
   const [ollamaStatus, setOllamaStatus] = useState<boolean | null>(null);
   const [currentView, setCurrentView] = useState<AppView>('dashboard');
   const [recentProjects, setRecentProjects] = useState<DBProject[]>([]);
@@ -181,7 +191,27 @@ function App() {
   const modelDropdownRef = useRef<HTMLDivElement>(null);
   const selectedGeminiModel = getGeminiModelOption(geminiModel);
   const selectedOllamaModel = getOllamaModelOption(ollamaModel);
-  const selectedOpenAiProvider = getOpenAiCompatibleProvider(openAiCompatibleProvider);
+  const availableDesktopEngines = getAvailableTranslationEngines(platform.isAndroid);
+  const availableDesktopProviders = getAvailableOpenAiCompatibleProviders(platform.isAndroid);
+  const selectedOpenAiProvider =
+    availableDesktopProviders.find((p) => p.id === openAiCompatibleProvider) ??
+    getOpenAiCompatibleProvider(openAiCompatibleProvider);
+
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    document.documentElement.classList.toggle("mobile-ui", isMobileLayout);
+    return () => {
+      document.documentElement.classList.remove("mobile-ui");
+    };
+  }, [isMobileLayout]);
+
+  useEffect(() => {
+    if (platform.isAndroid) {
+      useMangaStore.getState().normalizeForAndroid();
+    }
+  }, [platform.isAndroid]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -202,6 +232,11 @@ function App() {
   ];
 
   async function checkOllama() {
+    if (!isTauriRuntime() || platform.isAndroid) {
+      setOllamaStatus(false);
+      return;
+    }
+
     try {
       const status = await invoke<boolean>("check_ollama_status");
       setOllamaStatus(status);
@@ -211,6 +246,10 @@ function App() {
   }
 
   async function loadRecentProjects() {
+    if (!isTauriRuntime()) {
+      return;
+    }
+
     try {
       const projects = await dbService.getProjects();
       setRecentProjects(projects.slice(0, 3));
@@ -220,7 +259,14 @@ function App() {
   }
 
   useEffect(() => {
-    checkOllama();
+    void checkOllama();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform.isAndroid]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
 
       // Bootstrap secrets
     const bootstrapSecrets = async () => {
@@ -333,6 +379,25 @@ function App() {
       });
     }
   };
+
+  if (isMobileLayout) {
+    return (
+      <Suspense fallback={<ViewLoader view={currentView} />}>
+        <MobileShell
+          isAndroid={platform.isAndroid}
+          currentView={currentView}
+          setCurrentView={setCurrentView}
+          recentProjects={recentProjects}
+          onRefreshProjects={() => void loadRecentProjects()}
+          onOpenProject={handleOpenProject}
+          updater={updater}
+          isUpdateModalOpen={isUpdateModalOpen}
+          setIsUpdateModalOpen={setIsUpdateModalOpen}
+          onManualUpdateCheck={handleManualUpdateCheck}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <MangaBackground>
@@ -460,6 +525,7 @@ function App() {
                           <span>ChatGPT</span>
                         </button>
 
+                        {availableDesktopEngines.includes("ollama") && (
                         <button 
                           onClick={() => setTranslationEngine("ollama")}
                           className={`flex h-8.5 items-center gap-1.5 px-3 rounded-lg border text-[10px] font-display uppercase tracking-wider transition-all ${
@@ -471,6 +537,7 @@ function App() {
                           <OllamaLogo className="w-3.5 h-3.5 text-current" />
                           <span>Ollama</span>
                         </button>
+                        )}
 
                         <button
                           onClick={() => setTranslationEngine("openaiCompatible")}
@@ -783,10 +850,12 @@ function App() {
                       )}
 
                       {/* Ollama Status Pill */}
+                      {!platform.isAndroid && (
                       <div className={`flex h-11 items-center gap-2 rounded-xl border-2 px-3 shadow-ink transition-all ${ollamaStatus ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-rose-500/40 bg-rose-500/10 text-rose-400'}`}>
                         <span className={`h-2 w-2 rounded-full ${ollamaStatus ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
                         <span className="font-pixel text-[10px] font-bold uppercase tracking-[0.16em]">Ollama: {ollamaStatus ? t('common.online') : t('common.offline')}</span>
                       </div>
+                      )}
 
                       {/* Botão de Atualizações */}
                       <button
@@ -1205,6 +1274,11 @@ function App() {
           progressPercent={updater.progressPercent}
           statusMessage={updater.statusMessage}
           onInstall={updater.installUpdate}
+          isAndroid={platform.isAndroid}
+          androidPermissionRequired={updater.androidPermissionRequired}
+          pendingApkInstall={updater.pendingApkInstall}
+          onOpenAndroidInstallSettings={updater.openAndroidInstallSettings}
+          errorMessage={updater.lastError}
         />
       </div>
     </MangaBackground>

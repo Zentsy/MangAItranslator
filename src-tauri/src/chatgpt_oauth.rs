@@ -147,7 +147,7 @@ impl ChatGptOAuthState {
     pub fn new() -> Result<Self, String> {
         let http_client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(20))
-            .user_agent("MangAI-Translator/0.4.5")
+            .user_agent(concat!("MangAI-Translator/", env!("CARGO_PKG_VERSION")))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| format!("Falha ao inicializar cliente HTTP ChatGPT: {}", e))?;

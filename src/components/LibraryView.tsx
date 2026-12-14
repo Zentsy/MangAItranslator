@@ -3,7 +3,7 @@ import { dbService, DBProject } from "@/services/dbService";
 import { useMangaStore } from "@/store/useMangaStore";
 import ConfirmModal from "@/components/ConfirmModal";
 import NanquimLoading from "@/components/NanquimLoading";
-import { Search, Clock, Trash2, ArrowUpRight, BookOpen, Layers } from "lucide-react";
+import { Search, Clock, Trash2, ArrowUpRight } from "lucide-react";
 import { WatojiBookIcon, HankoStampIcon } from "@/components/icons/MangaIcons";
 
 interface LibraryViewProps {
