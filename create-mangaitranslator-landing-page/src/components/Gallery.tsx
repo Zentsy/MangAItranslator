@@ -1,4 +1,4 @@
-import { SHOTS } from "../data";
+import { SHOTS, useDownloadInfo } from "../data";
 import { Reveal } from "../fx";
 import { IconNib } from "../icons";
 import { cn } from "../utils/cn";
@@ -14,6 +14,7 @@ const ROT = [
 ];
 
 export default function Gallery() {
+  const { version } = useDownloadInfo();
   return (
     <section id="por-dentro" className="relative scroll-mt-20 overflow-hidden bg-ink py-24 text-paper">
       <div className="halftone-paper halftone-drift pointer-events-none absolute -right-24 top-20 h-[460px] w-[460px] opacity-40 [mask-image:radial-gradient(circle,black_25%,transparent_70%)]" />
@@ -30,7 +31,7 @@ export default function Gallery() {
               </h2>
             </div>
             <p className="max-w-md leading-relaxed text-paper/60">
-              Capturas reais da v0.5.0 (Windows e Android) — passe o cursor pra endireitar a página na mesa de arte.
+              Capturas reais da {version} (Windows e Android) — passe o cursor pra endireitar a página na mesa de arte.
             </p>
           </div>
         </Reveal>

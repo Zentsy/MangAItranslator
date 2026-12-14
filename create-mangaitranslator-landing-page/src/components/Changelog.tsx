@@ -1,8 +1,9 @@
-import { CHANGELOG, LINKS, ROADMAP } from "../data";
+import { CHANGELOG, LINKS, ROADMAP, useDownloadInfo } from "../data";
 import { Reveal } from "../fx";
 import { cn } from "../utils/cn";
 
 export function Changelog() {
+  const { version } = useDownloadInfo();
   return (
     <section id="novidades" className="relative scroll-mt-20 bg-paper py-24">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-12">
@@ -16,7 +17,7 @@ export function Changelog() {
                 Novidades da
               </h2>
               <p className="otl-verm mt-2 font-display text-8xl leading-none md:text-9xl">
-                v0.5.0
+                {version}
               </p>
               <p className="mt-7 max-w-sm leading-relaxed text-ink/75">
                 App oficial para Android (APK), abertura de capítulos em .cbz/.zip, pacotes .mangai

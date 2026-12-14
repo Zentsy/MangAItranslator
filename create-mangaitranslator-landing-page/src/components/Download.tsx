@@ -157,6 +157,7 @@ export function Download() {
 }
 
 export function Footer() {
+  const { version } = useDownloadInfo();
   return (
     <footer className="border-t-[6px] border-verm bg-ink pb-8 pt-16 text-paper">
       <div className="mx-auto max-w-7xl px-5">
@@ -190,7 +191,7 @@ export function Footer() {
             <ul className="mt-4 space-y-3 font-pixel text-sm">
               {[
                 { href: LINKS.repo, label: "GitHub ↗" },
-                { href: LINKS.latest, label: "Release v0.5.0 ↗" },
+                { href: LINKS.latest, label: `Release ${version} ↗` },
                 { href: LINKS.license, label: "Licença MIT ↗" },
                 { href: LINKS.issues, label: "Reportar bug ↗" },
                 { href: "#roadmap", label: "Roadmap" },
@@ -255,7 +256,7 @@ export function Footer() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t-2 border-paper/15 pt-6 font-pixel text-xs text-paper/45">
           <p>© 2026 Zentsy — open source sob licença MIT</p>
           <p>
-            v0.5.0 · beta · <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
+            {version} · beta · <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
           </p>
         </div>
       </div>
