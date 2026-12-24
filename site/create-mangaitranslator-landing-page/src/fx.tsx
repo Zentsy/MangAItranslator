@@ -88,11 +88,15 @@ export function ScrambleText({
     text.replace(/[^ ,.·—!?]/g, () => randomKana()),
   );
 
+  const didMountRef = useRef(false);
+
   useEffect(() => {
     if (prm) {
       setOut(text);
       return;
     }
+    const startDelay = didMountRef.current ? 0 : delay;
+    didMountRef.current = true;
     let frame = 0;
     const total = Math.max(18, text.length * 2 + 6);
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -113,7 +117,7 @@ export function ScrambleText({
         }
         setOut(s);
       }, speed);
-    }, delay);
+    }, startDelay);
     return () => {
       clearTimeout(timeout);
       if (interval) clearInterval(interval);
@@ -121,7 +125,8 @@ export function ScrambleText({
   }, [text, prm, delay, speed]);
 
   return (
-    <span className={className} aria-label={text}>
+    <span className={className}>
+      <span className="sr-only">{text}</span>
       <span aria-hidden>{out}</span>
     </span>
   );

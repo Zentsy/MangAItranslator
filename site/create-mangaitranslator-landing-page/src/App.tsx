@@ -7,27 +7,30 @@ import Gallery from "./components/Gallery";
 import { Changelog, Roadmap } from "./components/Changelog";
 import { Download, Footer } from "./components/Download";
 import { DownloadProvider } from "./data";
+import { LanguageProvider } from "./i18n";
 
 export default function App() {
   return (
-    <DownloadProvider>
-      <div className="min-h-screen bg-paper font-body text-ink">
-        <div className="noise-layer" aria-hidden />
-        <Nav />
-        <main>
-          <Opening />
-          <Ticker />
-          <Features />
-          <Flow />
-          <Engines />
-          <Gallery />
-          <Changelog />
-          <Roadmap />
-          <Ticker reverse tone="verm" />
-          <Download />
-        </main>
-        <Footer />
-      </div>
-    </DownloadProvider>
+    <LanguageProvider>
+      <DownloadProvider>
+        <div className="min-h-screen bg-paper font-body text-ink">
+          <div className="noise-layer" aria-hidden />
+          <Nav />
+          <main>
+            <Opening />
+            <Ticker />
+            <Features />
+            <Flow />
+            <Engines />
+            <Gallery />
+            <Changelog />
+            <Roadmap />
+            <Ticker reverse tone="verm" />
+            <Download />
+          </main>
+          <Footer />
+        </div>
+      </DownloadProvider>
+    </LanguageProvider>
   );
 }

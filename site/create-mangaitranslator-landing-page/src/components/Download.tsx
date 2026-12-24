@@ -1,23 +1,13 @@
 import { APP_LOGO } from "../assets/logoBase64";
 import { LINKS, useDownloadInfo } from "../data";
 import { Reveal } from "../fx";
-import {
-  IconGithub,
-  IconKofi,
-  IconWarn,
-  IconWindows,
-} from "../icons";
+import { useLanguage } from "../i18n";
+import { IconGithub, IconKofi, IconWarn, IconWindows } from "../icons";
 
 export function Download() {
   const { downloadUrl, androidDownloadUrl, version } = useDownloadInfo();
-  const specs = [
-    { k: "versão", v: `${version} · beta público` },
-    { k: "plataformas", v: "Windows x64 (.exe) & Android (.apk)" },
-    { k: "stack", v: "Tauri v2 · Rust · React" },
-    { k: "licença", v: "MIT — open source" },
-    { k: "atualização", v: "automática no Windows e Android" },
-    { k: "segurança", v: "chaves criptografadas no aparelho" },
-  ];
+  const { t } = useLanguage();
+  const specs = t.download.specs(version);
 
   return (
     <section id="baixar" className="relative scroll-mt-20 bg-paper py-24">
@@ -32,19 +22,16 @@ export function Download() {
             <div className="relative grid gap-12 p-8 sm:p-12 lg:grid-cols-2 lg:p-16">
               <div>
                 <p className="font-pixel text-sm uppercase tracking-[0.25em] text-verm">
-                  /// download
+                  {t.download.eyebrow}
                 </p>
                 <h2 className="mt-4 font-display text-6xl uppercase leading-[0.92] md:text-7xl">
-                  Pronto pra
+                  {t.download.titleLine1}
                   <br />
-                  <span className="text-verm">traduzir?</span>
+                  <span className="text-verm">{t.download.titleAccent}</span>
                 </h2>
-                <p className="mt-6 max-w-md leading-relaxed text-paper/75">
-                  Baixe o instalador, conecte seu motor favorito e comece o capítulo de hoje. Beta
-                  público — sua issue de hoje é o roadmap de amanhã.
-                </p>
+                <p className="mt-6 max-w-md leading-relaxed text-paper/75">{t.download.desc}</p>
 
-                <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center sm:flex-wrap">
+                <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
                   <a
                     href={downloadUrl}
                     target="_blank"
@@ -70,7 +57,7 @@ export function Download() {
                       className="flex items-center gap-2 border-[3px] border-paper px-4 py-3 font-pixel text-sm text-paper transition-colors duration-200 hover:bg-paper hover:text-ink"
                     >
                       <IconGithub className="h-4 w-4" />
-                      releases
+                      {t.download.releases}
                     </a>
                     <a
                       href={LINKS.kofi}
@@ -79,18 +66,16 @@ export function Download() {
                       className="flex items-center gap-2 border-[3px] border-paper bg-kofi px-4 py-3 font-pixel text-sm text-paper transition-all duration-200 hover:-translate-y-0.5"
                     >
                       <IconKofi className="h-4 w-4" />
-                      ko-fi
+                      {t.download.kofi}
                     </a>
                   </div>
                 </div>
-                <p className="mt-4 font-pixel text-xs text-paper/50">
-                  {version} · instalador .exe & APK arm64 · sem conta, sem telemetria escondida
-                </p>
+                <p className="mt-4 font-pixel text-xs text-paper/50">{t.download.micro(version)}</p>
               </div>
 
               <div className="lg:pl-8">
                 <p className="font-pixel text-sm uppercase tracking-[0.2em] text-paper/50">
-                  ficha técnica
+                  {t.download.specsTitle}
                 </p>
                 <dl className="mt-4">
                   {specs.map((s) => (
@@ -118,13 +103,14 @@ export function Download() {
               <div className="p-6 sm:p-7">
                 <p className="flex items-center gap-3 font-display text-2xl uppercase tracking-wide text-ink">
                   <IconWarn className="h-7 w-7 shrink-0 text-verm" />
-                  Windows · Aviso do SmartScreen?
+                  {t.download.smartScreen.title}
                 </p>
                 <p className="mt-3 text-[15px] leading-relaxed text-ink/75">
-                  Como o MangAI é um app independente e gratuito, o Windows pode mostrar um aviso de
-                  “aplicativo não reconhecido” ao abrir o instalador. É normal: basta clicar em{" "}
-                  <strong className="text-ink">Mais informações</strong> e depois em{" "}
-                  <strong className="text-ink">Executar assim mesmo</strong>.
+                  {t.download.smartScreen.beforeBold1}
+                  <strong className="text-ink">{t.download.smartScreen.bold1}</strong>
+                  {t.download.smartScreen.between}
+                  <strong className="text-ink">{t.download.smartScreen.bold2}</strong>
+                  {t.download.smartScreen.after}
                 </p>
               </div>
             </div>
@@ -133,13 +119,12 @@ export function Download() {
               <div className="p-6 sm:p-7">
                 <p className="flex items-center gap-3 font-display text-2xl uppercase tracking-wide text-ink">
                   <IconWarn className="h-7 w-7 shrink-0 text-verm" />
-                  Android · Aviso do Play Protect?
+                  {t.download.playProtect.title}
                 </p>
                 <p className="mt-3 text-[15px] leading-relaxed text-ink/75">
-                  Como o app é instalado por fora da Play Store, o celular pode pedir permissão e o
-                  Google Play Protect pode sugerir verificar o arquivo. Toque em{" "}
-                  <strong className="text-ink">Verificar app</strong> — em poucos segundos ele
-                  confirma que está seguro e libera a instalação.
+                  {t.download.playProtect.beforeBold}
+                  <strong className="text-ink">{t.download.playProtect.bold}</strong>
+                  {t.download.playProtect.after}
                 </p>
               </div>
             </div>
@@ -148,7 +133,7 @@ export function Download() {
 
         <Reveal delay={200}>
           <p className="mt-10 text-center font-pixel text-sm text-ink/55">
-            ※ use apenas em materiais próprios, licenciados ou com permissão de localização ※
+            {t.download.responsibleUse}
           </p>
         </Reveal>
       </div>
@@ -158,6 +143,7 @@ export function Download() {
 
 export function Footer() {
   const { version } = useDownloadInfo();
+  const { t } = useLanguage();
   return (
     <footer className="border-t-[6px] border-verm bg-ink pb-8 pt-16 text-paper">
       <div className="mx-auto max-w-7xl px-5">
@@ -167,7 +153,7 @@ export function Footer() {
               <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[0.55rem] border-2 border-paper/90 bg-ink shadow-[2px_2px_0_var(--color-verm)] transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-105">
                 <img
                   src={APP_LOGO}
-                  alt="MangAI Logo"
+                  alt={t.footer.logoAlt}
                   className="h-full w-full object-cover select-none"
                   draggable={false}
                 />
@@ -177,26 +163,31 @@ export function Footer() {
               </span>
             </a>
             <p className="mt-5 max-w-sm leading-relaxed text-paper/65">
-              A IA traduz <strong className="text-paper">com</strong> você, não{" "}
-              <strong className="text-paper">por</strong> você. Modelos erram — revise sempre antes
-              de publicar.
+              {t.footer.taglinePre}
+              <strong className="text-paper">{t.footer.taglineBold1}</strong>
+              {t.footer.taglineMid}
+              <strong className="text-paper">{t.footer.taglineBold2}</strong>
+              {t.footer.taglineEnd}
             </p>
             <p className="mt-5 flex items-center gap-3 font-brush text-xl text-verm">
-              漫画は愛 <span className="font-pixel text-xs text-paper/40">· feito com nanquim & pena G</span>
+              漫画は愛{" "}
+              <span className="font-pixel text-xs text-paper/40">{t.footer.craftNote}</span>
             </p>
           </div>
 
           <div>
-            <p className="font-pixel text-xs uppercase tracking-[0.25em] text-paper/40">projeto</p>
+            <p className="font-pixel text-xs uppercase tracking-[0.25em] text-paper/40">
+              {t.footer.projectHeading}
+            </p>
             <ul className="mt-4 space-y-3 font-pixel text-sm">
               {[
-                { href: LINKS.repo, label: "GitHub ↗" },
-                { href: LINKS.latest, label: `Release ${version} ↗` },
-                { href: LINKS.license, label: "Licença MIT ↗" },
-                { href: LINKS.issues, label: "Reportar bug ↗" },
-                { href: "#roadmap", label: "Roadmap" },
+                { href: LINKS.repo, label: t.footer.projectLinks.github },
+                { href: LINKS.latest, label: t.footer.projectLinks.release(version) },
+                { href: LINKS.license, label: t.footer.projectLinks.license },
+                { href: LINKS.issues, label: t.footer.projectLinks.bug },
+                { href: "#roadmap", label: t.footer.projectLinks.roadmap },
               ].map((l) => (
-                <li key={l.label}>
+                <li key={l.href}>
                   <a
                     href={l.href}
                     target={l.href.startsWith("http") ? "_blank" : undefined}
@@ -212,7 +203,7 @@ export function Footer() {
 
           <div>
             <p className="font-pixel text-xs uppercase tracking-[0.25em] text-paper/40">
-              comunidade
+              {t.footer.communityHeading}
             </p>
             <ul className="mt-4 space-y-3 font-pixel text-sm">
               <li>
@@ -222,7 +213,7 @@ export function Footer() {
                   rel="noreferrer"
                   className="link-slash inline-flex items-center gap-2 text-paper/75 transition-colors hover:text-kofi"
                 >
-                  <IconKofi className="h-4 w-4" /> Apoiar no Ko-fi ↗
+                  <IconKofi className="h-4 w-4" /> {t.footer.kofi}
                 </a>
               </li>
               <li>
@@ -232,7 +223,7 @@ export function Footer() {
                   rel="noreferrer"
                   className="link-slash text-paper/75 transition-colors hover:text-paper"
                 >
-                  Sugerir recurso ↗
+                  {t.footer.suggest}
                 </a>
               </li>
               <li>
@@ -242,21 +233,21 @@ export function Footer() {
                   rel="noreferrer"
                   className="link-slash text-paper/75 transition-colors hover:text-paper"
                 >
-                  Dar uma ★ no repo ↗
+                  {t.footer.star}
                 </a>
               </li>
             </ul>
             <p className="mt-6 border-2 border-paper/20 px-3 py-2 font-pixel text-[11px] leading-relaxed text-paper/45">
-              status: beta funcional no Windows e Android — foco em polir a leitura, tradução em
-              lote e ouvir quem usa no dia a dia.
+              {t.footer.status}
             </p>
           </div>
         </div>
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t-2 border-paper/15 pt-6 font-pixel text-xs text-paper/45">
-          <p>© 2026 Zentsy — open source sob licença MIT</p>
+          <p>{t.footer.copyright}</p>
           <p>
-            {version} · beta · <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
+            {version} · {t.footer.betaLabel} ·{" "}
+            <span className="font-brush text-sm text-verm">翻訳は愛だ</span>
           </p>
         </div>
       </div>
