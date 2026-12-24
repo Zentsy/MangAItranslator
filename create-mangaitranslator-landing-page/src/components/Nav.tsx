@@ -1,21 +1,23 @@
 import { useEffect, useState } from "react";
 import { APP_LOGO } from "../assets/logoBase64";
-import { LINKS, useDownloadInfo } from "../data";
+import { useDownloadInfo } from "../data";
+import { useLanguage } from "../i18n";
 import { IconWindows } from "../icons";
 import { cn } from "../utils/cn";
 
-const NAV = [
-  { href: "#recursos", label: "Recursos" },
-  { href: "#fluxo", label: "Fluxo" },
-  { href: "#motores", label: "Motores" },
-  { href: "#por-dentro", label: "Por dentro" },
-  { href: "#roadmap", label: "Roadmap" },
-];
-
 export default function Nav() {
   const { downloadUrl, version } = useDownloadInfo();
+  const { lang, setLang, t } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
   const [progress, setProgress] = useState(0);
+
+  const navItems = [
+    { href: "#recursos", label: t.nav.links.features },
+    { href: "#fluxo", label: t.nav.links.flow },
+    { href: "#motores", label: t.nav.links.engines },
+    { href: "#por-dentro", label: t.nav.links.inside },
+    { href: "#roadmap", label: t.nav.links.roadmap },
+  ];
 
   useEffect(() => {
     const onScroll = () => {
@@ -41,50 +43,86 @@ export default function Nav() {
         style={{ width: `${progress}%` }}
         aria-hidden
       />
-      <nav className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-5">
-        <a href="#topo" className="group flex items-center gap-3">
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[0.55rem] border-2 border-paper/90 bg-ink shadow-[2px_2px_0_var(--color-verm)] transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-105">
+      <nav className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-5">
+        <a href="#topo" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[0.55rem] border-2 border-paper/90 bg-ink shadow-[2px_2px_0_var(--color-verm)] transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-105 sm:h-10 sm:w-10">
             <img
               src={APP_LOGO}
-              alt="MangAI Logo"
+              alt={t.nav.logoAlt}
               className="h-full w-full object-cover select-none"
               draggable={false}
             />
           </span>
           <span className="leading-none">
-            <span className="block font-display text-xl tracking-wide">
+            <span className="block font-display text-lg tracking-wide sm:text-xl">
               MANGAI<span className="text-verm">.</span>
             </span>
-            <span className="block font-pixel text-[10px] text-paper/60">
+            <span className="hidden font-pixel text-[10px] text-paper/60 sm:block">
               トランスレーター {version}
             </span>
           </span>
         </a>
 
-        <div className="ml-8 hidden items-center gap-6 lg:flex">
-          {NAV.map((n) => (
+        <div className="ml-6 hidden items-center gap-5 lg:flex xl:ml-8 xl:gap-6">
+          {navItems.map((n) => (
             <a
               key={n.href}
               href={n.href}
-              className="link-slash font-pixel text-sm uppercase tracking-widest text-paper/80 transition-colors hover:text-paper"
+              className="link-slash whitespace-nowrap font-pixel text-sm uppercase tracking-widest text-paper/80 transition-colors hover:text-paper"
             >
               {n.label}
             </a>
           ))}
         </div>
 
-        <div className="ml-auto flex items-center gap-3">
-          <span className="hidden border-2 border-paper/30 px-2 py-1 font-pixel text-xs text-paper/70 sm:block">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          {/* Seletor de idioma EN | PT */}
+          <div
+            role="group"
+            aria-label={t.nav.switcherAria}
+            className="flex shrink-0 items-center border-2 border-paper/40 bg-ink2 p-0.5 font-pixel text-[11px] leading-none"
+          >
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              aria-pressed={lang === "en"}
+              aria-label={t.nav.enAria}
+              className={cn(
+                "cursor-pointer px-2 py-1.5 tracking-widest transition-colors",
+                lang === "en"
+                  ? "bg-verm text-paper"
+                  : "text-paper/70 hover:bg-paper/10 hover:text-paper",
+              )}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("pt")}
+              aria-pressed={lang === "pt"}
+              aria-label={t.nav.ptAria}
+              className={cn(
+                "cursor-pointer px-2 py-1.5 tracking-widest transition-colors",
+                lang === "pt"
+                  ? "bg-verm text-paper"
+                  : "text-paper/70 hover:bg-paper/10 hover:text-paper",
+              )}
+            >
+              PT
+            </button>
+          </div>
+
+          <span className="hidden border-2 border-paper/30 px-2 py-1 font-pixel text-xs text-paper/70 xl:block">
             {version} · beta
           </span>
           <a
             href={downloadUrl}
             target="_blank"
             rel="noreferrer"
-            className="group flex items-center gap-2 border-[3px] border-paper bg-verm px-4 py-2 font-display text-sm tracking-wider text-paper shadow-[4px_4px_0_var(--color-paper)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-verm2 active:translate-y-0 active:shadow-none"
+            className="group flex shrink-0 items-center gap-1.5 border-[3px] border-paper bg-verm px-3 py-2 font-display text-xs tracking-wider text-paper shadow-[3px_3px_0_var(--color-paper)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-verm2 active:translate-y-0 active:shadow-none sm:gap-2 sm:px-4 sm:text-sm sm:shadow-[4px_4px_0_var(--color-paper)]"
           >
-            <IconWindows className="h-4 w-4" />
-            BAIXAR
+            <IconWindows className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            {t.nav.download}
           </a>
         </div>
       </nav>

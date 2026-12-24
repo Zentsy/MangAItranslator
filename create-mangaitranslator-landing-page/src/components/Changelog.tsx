@@ -1,9 +1,11 @@
-import { CHANGELOG, LINKS, ROADMAP, useDownloadInfo } from "../data";
+import { LINKS, useDownloadInfo } from "../data";
 import { Reveal } from "../fx";
+import { useLanguage } from "../i18n";
 import { cn } from "../utils/cn";
 
 export function Changelog() {
   const { version } = useDownloadInfo();
+  const { t } = useLanguage();
   return (
     <section id="novidades" className="relative scroll-mt-20 bg-paper py-24">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-12">
@@ -11,38 +13,34 @@ export function Changelog() {
           <div className="lg:sticky lg:top-28">
             <Reveal>
               <p className="font-pixel text-sm uppercase tracking-[0.25em] text-verm">
-                /// changelog
+                {t.changelog.eyebrow}
               </p>
               <h2 className="mt-4 font-display text-5xl uppercase leading-[0.95] text-ink md:text-6xl">
-                Novidades da
+                {t.changelog.title}
               </h2>
               <p className="otl-verm mt-2 font-display text-8xl leading-none md:text-9xl">
                 {version}
               </p>
-              <p className="mt-7 max-w-sm leading-relaxed text-ink/75">
-                App oficial para Android (APK), abertura de capítulos em .cbz/.zip, pacotes .mangai
-                para continuar no PC ou celular, canal de feedback direto no app e tradução em lote
-                ULTRA para 100+ páginas.
-              </p>
+              <p className="mt-7 max-w-sm leading-relaxed text-ink/75">{t.changelog.summary}</p>
               <a
                 href={LINKS.latest}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-7 inline-block border-[3px] border-ink px-5 py-3 font-display text-base tracking-wide text-ink transition-all duration-200 hover:bg-ink hover:text-paper"
               >
-                NOTAS COMPLETAS DO RELEASE ↗
+                {t.changelog.notesCta}
               </a>
             </Reveal>
           </div>
         </div>
 
         <div className="lg:col-span-7">
-          {CHANGELOG.map((c, i) => (
-            <Reveal key={c.title} delay={Math.min(i * 70, 280)}>
+          {t.changelog.items.map((c, i) => (
+            <Reveal key={i} delay={Math.min(i * 70, 280)}>
               <div className="group relative border-l-[3px] border-ink py-5 pl-8 pr-3 transition-colors duration-300 hover:bg-ink/5">
                 <span className="absolute -left-[9px] top-7 h-[15px] w-[15px] border-[3px] border-ink bg-verm transition-transform duration-300 group-hover:rotate-45" />
                 <p className="font-pixel text-xs text-verm">
-                  {String(i + 1).padStart(2, "0")} / {String(CHANGELOG.length).padStart(2, "0")}
+                  {String(i + 1).padStart(2, "0")} / {String(t.changelog.items.length).padStart(2, "0")}
                 </p>
                 <h3 className="mt-1 font-display text-2xl uppercase tracking-wide text-ink">
                   {c.title}
@@ -58,6 +56,7 @@ export function Changelog() {
 }
 
 export function Roadmap() {
+  const { t } = useLanguage();
   return (
     <section id="roadmap" className="relative scroll-mt-20 border-t-[3px] border-ink bg-parch py-24">
       <div className="halftone pointer-events-none absolute -left-24 bottom-0 h-[380px] w-[380px] opacity-40 [mask-image:radial-gradient(circle,black_25%,transparent_70%)]" />
@@ -66,21 +65,20 @@ export function Roadmap() {
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <p className="font-pixel text-sm uppercase tracking-[0.25em] text-verm">
-                /// roadmap
+                {t.roadmap.eyebrow}
               </p>
               <h2 className="mt-4 font-display text-5xl uppercase leading-[0.95] text-ink md:text-6xl">
-                Pra onde <span className="otl-ink">vamos.</span>
+                {t.roadmap.titlePre}
+                <span className="otl-ink">{t.roadmap.titleOutline}</span>
               </h2>
             </div>
-            <p className="font-pixel text-sm text-ink/60">
-              construído em público — cada issue vira painel deste kanban
-            </p>
+            <p className="font-pixel text-sm text-ink/60">{t.roadmap.subtitle}</p>
           </div>
         </Reveal>
 
         <div className="mt-14 grid gap-8 md:grid-cols-3">
-          {ROADMAP.map((col, ci) => (
-            <Reveal key={col.title} delay={ci * 120}>
+          {t.roadmap.columns.map((col, ci) => (
+            <Reveal key={col.tone} delay={ci * 120}>
               <div
                 className={cn(
                   "h-full p-7 transition-transform duration-300 hover:rotate-0 hover:-translate-y-1",
@@ -94,14 +92,7 @@ export function Roadmap() {
               >
                 <div className="flex items-baseline justify-between border-b-2 border-current/20 pb-4">
                   <h3 className="font-display text-2xl uppercase tracking-wide">{col.title}</h3>
-                  <span
-                    className={cn(
-                      "font-brush text-xl",
-                      col.tone === "ink" ? "text-verm" : "text-verm",
-                    )}
-                  >
-                    {col.jp}
-                  </span>
+                  <span className="font-brush text-xl text-verm">{col.jp}</span>
                 </div>
                 <ul className="mt-5 space-y-4">
                   {col.items.map((item) => (
@@ -113,7 +104,8 @@ export function Roadmap() {
                         className={cn(
                           "mt-[7px] h-3 w-3 shrink-0",
                           col.tone === "ink" && "bg-verm",
-                          col.tone === "paper" && "border-2 border-ink bg-transparent group-hover:bg-verm group-hover:border-verm",
+                          col.tone === "paper" &&
+                            "border-2 border-ink bg-transparent group-hover:border-verm group-hover:bg-verm",
                           col.tone === "ghost" && "border-2 border-dashed border-ink/50",
                         )}
                       />

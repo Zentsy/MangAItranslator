@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { LINKS, TICKER, useDownloadInfo } from "../data";
+import { LINKS, SHOT_URL, useDownloadInfo } from "../data";
 import { Reveal, ScrambleText, usePRM } from "../fx";
+import { useLanguage } from "../i18n";
 import { IconGithub, IconKofi, IconNib, IconSplat, IconStarSm, IconWindows } from "../icons";
 import { cn } from "../utils/cn";
-
-const SHOT = (f: string) =>
-  `https://raw.githubusercontent.com/Zentsy/MangAItranslator/master/screenshots/${f}`;
 
 export function Ticker({
   reverse = false,
@@ -14,6 +12,7 @@ export function Ticker({
   reverse?: boolean;
   tone?: "ink" | "verm";
 }) {
+  const { t } = useLanguage();
   return (
     <div
       className={cn(
@@ -25,7 +24,7 @@ export function Ticker({
       <div className={cn("marquee-track", reverse && "marquee-reverse")}>
         {[0, 1].map((k) => (
           <div key={k} className="flex shrink-0 items-center">
-            {TICKER.map((item, i) => (
+            {t.ticker.map((item, i) => (
               <span key={i} className="flex items-center">
                 <span
                   className={cn(
@@ -48,6 +47,7 @@ export function Ticker({
 
 export default function Opening() {
   const { downloadUrl, androidDownloadUrl, version } = useDownloadInfo();
+  const { t } = useLanguage();
   const prm = usePRM();
   const [par, setPar] = useState({ x: 0, y: 0 });
 
@@ -62,7 +62,7 @@ export default function Opening() {
   return (
     <section
       id="topo"
-      className="relative overflow-hidden bg-paper pt-28 md:pt-36"
+      className="relative overflow-hidden bg-paper pt-24 md:pt-28"
       onMouseMove={(e) => {
         if (prm) return;
         const r = e.currentTarget.getBoundingClientRect();
@@ -90,23 +90,24 @@ export default function Opening() {
               <span className="bg-verm px-2 py-1 text-paper">RELEASE {version}</span>
               <span className="border-2 border-ink px-2 py-1">WINDOWS x64</span>
               <span className="border-2 border-ink bg-ink px-2 py-1 text-paper">ANDROID APK</span>
-              <span className="border-2 border-ink px-2 py-1">LICENÇA MIT</span>
+              <span className="border-2 border-ink px-2 py-1">{t.opening.mitBadge}</span>
             </div>
           </Reveal>
 
           <Reveal delay={80}>
-            <p className="mt-8 flex items-center gap-3 font-pixel text-sm uppercase tracking-[0.25em] text-verm">
+            <p className="mt-6 flex items-center gap-3 font-pixel text-sm uppercase tracking-[0.25em] text-verm">
               <span className="inline-block h-[3px] w-10 -skew-x-12 bg-verm" />
-              Localização assistida de mangá & quadrinhos
+              {t.opening.eyebrow}
             </p>
           </Reveal>
 
-          <h1 className="mt-5 font-display uppercase leading-[0.92] text-ink">
+          <h1 className="mt-4 font-display uppercase leading-[0.92] text-ink">
             <span className="block text-[clamp(3rem,8.4vw,7rem)]">
-              <ScrambleText text="A IA TRADUZ" delay={250} />
+              <ScrambleText text={t.opening.h1Top} delay={250} />
             </span>
             <span className="relative block text-[clamp(3rem,8.4vw,7rem)]">
-              <span className="text-verm">COM</span> VOCÊ,
+              <span className="text-verm">{t.opening.h1Accent}</span>
+              {t.opening.h1AfterAccent}
               <svg
                 className="absolute -bottom-2 left-0 w-[min(420px,80%)] text-verm"
                 viewBox="0 0 300 24"
@@ -124,21 +125,22 @@ export default function Opening() {
               </svg>
             </span>
             <span className="otl-ink block text-[clamp(3rem,8.4vw,7rem)]">
-              NÃO POR VOCÊ.
+              {t.opening.h1Outline}
             </span>
           </h1>
 
           <Reveal delay={150}>
-            <p className="mt-8 max-w-xl text-lg leading-relaxed text-ink/80">
-              Importe o capítulo, gere o rascunho com IA, revise{" "}
-              <strong className="font-bold text-ink">balão por balão</strong> e exporte o texto
-              final sem perder o contexto da página. Agora no{" "}
-              <strong className="font-bold text-ink">Windows e Android</strong>, open source e do seu jeito.
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink/80">
+              {t.opening.leadPre}
+              <strong className="font-bold text-ink">{t.opening.leadBold1}</strong>
+              {t.opening.leadMid}
+              <strong className="font-bold text-ink">{t.opening.leadBold2}</strong>
+              {t.opening.leadEnd}
             </p>
           </Reveal>
 
           <Reveal delay={220}>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-7 flex flex-wrap items-center gap-4">
               <a
                 href={downloadUrl}
                 target="_blank"
@@ -163,7 +165,7 @@ export default function Opening() {
                 className="flex items-center gap-3 border-[3px] border-ink bg-paper px-6 py-4 font-display text-xl tracking-wide text-ink transition-all duration-200 hover:bg-ink hover:text-paper"
               >
                 <IconGithub className="h-5 w-5" />
-                GITHUB
+                {t.opening.github}
               </a>
               <a
                 href={LINKS.kofi}
@@ -172,24 +174,37 @@ export default function Opening() {
                 className="link-slash flex items-center gap-2 font-pixel text-sm text-ink/70 transition-colors hover:text-verm"
               >
                 <IconKofi className="h-5 w-5" />
-                apoiar no ko-fi ↗
+                {t.opening.kofi}
               </a>
             </div>
-            <p className="mt-4 font-pixel text-xs text-ink/55">
-              grátis · sem conta · suas chaves ficam salvas só no seu aparelho
-            </p>
+            <p className="mt-4 font-pixel text-xs text-ink/55">{t.opening.microcopy}</p>
+
+            {/* Aviso de localização em inglês do app em breve */}
+            <div className="mt-5 flex max-w-xl items-start gap-3 border-[3px] border-ink bg-parch p-3 shadow-[5px_5px_0_var(--color-ink)]">
+              <span className="mt-0.5 shrink-0 -rotate-2 border-2 border-ink bg-verm px-2 py-1 font-pixel text-[10px] font-bold uppercase tracking-widest text-paper">
+                {t.opening.appLocaleBadge}
+              </span>
+              <div className="text-sm leading-snug">
+                <p className="font-display text-base uppercase tracking-wide text-ink">
+                  {t.opening.appLocaleTitle}
+                </p>
+                <p className="mt-0.5 text-ink/75">{t.opening.appLocaleDesc}</p>
+              </div>
+            </div>
           </Reveal>
 
           {/* carimbo hanko */}
           <div className="stamp pointer-events-none absolute right-0 top-14 hidden select-none border-[3px] border-verm px-4 py-3 text-verm sm:block lg:-right-10 [border-style:double] [border-width:6px]">
             <span className="block font-display text-2xl leading-none">{version}</span>
-            <span className="mt-1 block font-pixel text-[10px] tracking-widest">BETA · 試験版</span>
+            <span className="mt-1 block font-pixel text-[10px] tracking-widest">
+              {t.opening.betaStamp}
+            </span>
           </div>
         </div>
 
         {/* coluna direita — composição de painéis (Desktop + Android) */}
         <div className="relative min-h-[540px] lg:col-span-5 lg:min-h-0">
-          <div className="relative mx-auto max-w-[500px] pb-16 sm:pb-12">
+          <div className="relative mx-auto max-w-[500px] pb-20 sm:pb-16">
             {/* painel principal: desktop */}
             <Reveal delay={100} className="relative z-10 w-[90%]">
               <figure
@@ -197,13 +212,13 @@ export default function Opening() {
                 style={layer(-8, 6)}
               >
                 <img
-                  src={SHOT("editor.png")}
-                  alt="MangAI Translator no Windows — editor lado a lado"
+                  src={SHOT_URL("editor.png")}
+                  alt={t.opening.desktopAlt}
                   loading="eager"
                   className="aspect-[16/11] w-full border-2 border-paper/20 object-cover object-top"
                 />
                 <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/70">
-                  <span>windows · editor lado a lado</span>
+                  <span>{t.opening.desktopCaption}</span>
                   <span className="text-verm">編集</span>
                 </figcaption>
               </figure>
@@ -217,25 +232,26 @@ export default function Opening() {
               >
                 <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-paper/25" />
                 <img
-                  src={SHOT("mobile_inicio.png")}
-                  alt="MangAI Translator no Android — leitura e tradução no celular"
+                  src={SHOT_URL("mobile_inicio.png")}
+                  alt={t.opening.androidAlt}
                   loading="eager"
                   className="aspect-[9/17] w-full rounded-[10px] border-2 border-paper/20 object-cover object-top"
                 />
                 <figcaption className="flex justify-between px-1 pt-2 font-pixel text-[10px] text-paper/75">
-                  <span>android · apk</span>
+                  <span>{t.opening.androidCaption}</span>
                   <span className="text-verm">携帯</span>
                 </figcaption>
               </figure>
             </Reveal>
 
             {/* balão de fala */}
-            <Reveal delay={420} className="absolute -left-2 bottom-4 z-30 sm:-left-10 sm:bottom-8">
+            <Reveal delay={420} className="absolute -bottom-6 -left-2 z-30 sm:-bottom-5 sm:-left-10">
               <div
                 className="relative -rotate-3 border-[3px] border-ink bg-paper px-4 py-3 font-pixel text-sm shadow-[5px_5px_0_var(--color-ink)]"
                 style={layer(-14, 8)}
               >
-                no PC e no celular<span className="caret text-verm">▌</span>
+                {t.opening.speechBubble}
+                <span className="caret text-verm">▌</span>
                 <span className="absolute -bottom-[13px] left-8 h-5 w-5 rotate-45 border-b-[3px] border-r-[3px] border-ink bg-paper" />
               </div>
             </Reveal>
@@ -267,12 +283,7 @@ export default function Opening() {
       <Reveal delay={100}>
         <div className="mx-auto mt-20 max-w-7xl px-5 pb-16">
           <div className="grid grid-cols-2 border-[3px] border-ink bg-paper shadow-[8px_8px_0_var(--color-ink)] sm:grid-cols-4">
-            {[
-              { big: "6", small: "motores de IA", jp: "エンジン", verm: false },
-              { big: "100+", small: "págs · modo ULTRA", jp: "雷", verm: true },
-              { big: ".DOCX", small: "exportação editorial", jp: "出力", verm: false },
-              { big: "100%", small: "open source · MIT", jp: "無料", verm: false },
-            ].map((s, i) => (
+            {t.opening.stats.map((s, i) => (
               <div
                 key={i}
                 className={cn(

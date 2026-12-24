@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { FEATURES, LINKS } from "../data";
+import { FEATURE_BASES, LINKS } from "../data";
 import { Reveal } from "../fx";
+import { useLanguage } from "../i18n";
 import { IconCheck, IconGithub } from "../icons";
 import { cn } from "../utils/cn";
 
 const TOTAL = 6;
 
-/** Simulação viva do monitor de batch do app. */
+/** Live simulation of the app's batch monitor. */
 function BatchMonitor() {
+  const { t } = useLanguage();
   const [state, setState] = useState({ done: 1, pct: 38 });
 
   useEffect(() => {
@@ -37,10 +39,10 @@ function BatchMonitor() {
           </span>
           BATCH ULTRA
           <span className="text-paper/40">//</span>
-          <span className="text-verm">5× RAJADA</span>
+          <span className="text-verm">{t.features.batch.burst}</span>
         </p>
         <p className="font-pixel text-xs text-paper/50">
-          ritmo automático · ETA 00:{String(eta).padStart(2, "0")}
+          {t.features.batch.pacingEta} 00:{String(eta).padStart(2, "0")}
         </p>
       </div>
 
@@ -51,7 +53,8 @@ function BatchMonitor() {
         />
       </div>
       <p className="mt-2 font-pixel text-[11px] text-paper/50">
-        {state.done + (state.pct >= 100 ? 1 : 0) + 114}/120 páginas na fila · motor: gemini-4-hydrogen
+        {state.done + (state.pct >= 100 ? 1 : 0) + 114}
+        {t.features.batch.queuedPrefix}gemini-4-hydrogen
       </p>
 
       <ul className="mt-4">
@@ -85,25 +88,28 @@ function BatchMonitor() {
               >
                 {status === "done" && (
                   <span className="inline-flex items-center gap-1.5">
-                    <IconCheck className="h-3.5 w-3.5" /> CONCLUÍDA
+                    <IconCheck className="h-3.5 w-3.5" /> {t.features.batch.done}
                   </span>
                 )}
-                {status === "run" && <>TRADUZINDO {state.pct}%</>}
-                {status === "queue" && "NA FILA…"}
+                {status === "run" && (
+                  <>
+                    {t.features.batch.running} {state.pct}%
+                  </>
+                )}
+                {status === "queue" && t.features.batch.queued}
               </span>
             </li>
           );
         })}
       </ul>
 
-      <p className="mt-4 font-pixel text-[11px] text-paper/50">
-        glossário: 42 termos · fatiamento de webtoons · salva cada página na hora · pausar/retomar
-      </p>
+      <p className="mt-4 font-pixel text-[11px] text-paper/50">{t.features.batch.footnote}</p>
     </div>
   );
 }
 
 export default function Features() {
+  const { t } = useLanguage();
   return (
     <section id="recursos" className="relative scroll-mt-20 bg-paper py-24">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-12">
@@ -112,19 +118,16 @@ export default function Features() {
           <div className="lg:sticky lg:top-28">
             <Reveal>
               <p className="font-pixel text-sm uppercase tracking-[0.25em] text-verm">
-                /// o que o app faz
+                {t.features.eyebrow}
               </p>
               <h2 className="mt-4 font-display text-5xl uppercase leading-[0.95] text-ink md:text-6xl">
-                Arsenal
+                {t.features.titleLines[0]}
                 <br />
-                completo
+                {t.features.titleLines[1]}
                 <br />
-                <span className="otl-verm">do tradutor.</span>
+                <span className="otl-verm">{t.features.titleOutline}</span>
               </h2>
-              <p className="mt-6 max-w-sm leading-relaxed text-ink/75">
-                O editor é o coração do app: fila em lote, glossário persistido, memória de
-                contexto e atalhos que respeitam o seu fluxo — do raw ao texto final.
-              </p>
+              <p className="mt-6 max-w-sm leading-relaxed text-ink/75">{t.features.desc}</p>
               <a
                 href={LINKS.repo}
                 target="_blank"
@@ -132,7 +135,7 @@ export default function Features() {
                 className="mt-7 inline-flex items-center gap-3 border-[3px] border-ink px-5 py-3 font-display text-base tracking-wide text-ink transition-all duration-200 hover:bg-ink hover:text-paper"
               >
                 <IconGithub className="h-5 w-5" />
-                VER CÓDIGO FONTE
+                {t.features.viewSource}
               </a>
             </Reveal>
           </div>
@@ -141,39 +144,42 @@ export default function Features() {
         {/* lista de recursos */}
         <div className="lg:col-span-8">
           <div className="border-b-[3px] border-ink">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.n} delay={Math.min(i * 60, 240)}>
-              <article className="group grid items-start gap-5 border-t-[3px] border-ink px-2 py-7 transition-colors duration-300 hover:bg-ink sm:grid-cols-[84px_56px_1fr] sm:px-4">
-                <span
-                  className="font-display text-5xl leading-none text-transparent transition-colors duration-300 group-hover:text-verm"
-                  style={{ WebkitTextStroke: "2px var(--color-ink)" }}
-                >
-                  {f.n}
-                </span>
-                <span className="grid h-14 w-14 place-items-center border-[3px] border-ink bg-paper text-ink transition-colors duration-300 group-hover:border-verm group-hover:bg-verm group-hover:text-paper">
-                  <f.Icon className="h-7 w-7" />
-                </span>
-                <div>
-                  <h3 className="font-display text-2xl uppercase tracking-wide text-ink transition-colors duration-300 group-hover:text-paper">
-                    {f.title}
-                  </h3>
-                  <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-ink/70 transition-colors duration-300 group-hover:text-paper/75">
-                    {f.desc}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {f.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="border border-ink/30 px-2 py-0.5 font-pixel text-[11px] text-ink/60 transition-colors duration-300 group-hover:border-paper/30 group-hover:text-paper/60"
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            </Reveal>
-          ))}
+            {FEATURE_BASES.map((base, i) => {
+              const f = t.features.items[i];
+              return (
+                <Reveal key={base.n} delay={Math.min(i * 60, 240)}>
+                  <article className="group grid items-start gap-5 border-t-[3px] border-ink px-2 py-7 transition-colors duration-300 hover:bg-ink sm:grid-cols-[84px_56px_1fr] sm:px-4">
+                    <span
+                      className="font-display text-5xl leading-none text-transparent transition-colors duration-300 group-hover:text-verm"
+                      style={{ WebkitTextStroke: "2px var(--color-ink)" }}
+                    >
+                      {base.n}
+                    </span>
+                    <span className="grid h-14 w-14 place-items-center border-[3px] border-ink bg-paper text-ink transition-colors duration-300 group-hover:border-verm group-hover:bg-verm group-hover:text-paper">
+                      <base.Icon className="h-7 w-7" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-2xl uppercase tracking-wide text-ink transition-colors duration-300 group-hover:text-paper">
+                        {f.title}
+                      </h3>
+                      <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-ink/70 transition-colors duration-300 group-hover:text-paper/75">
+                        {f.desc}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {f.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="border border-ink/30 px-2 py-0.5 font-pixel text-[11px] text-ink/60 transition-colors duration-300 group-hover:border-paper/30 group-hover:text-paper/60"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </article>
+                </Reveal>
+              );
+            })}
           </div>
 
           <Reveal delay={120} className="mt-10">
